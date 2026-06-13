@@ -35,8 +35,8 @@ check("curated company -> direct ATS",
   u, "https://careers.dyson.com/en-gb/job-search/?search=Design%20Engineer");
 
 u = buildUrl(parseSelection("Robotics Engineer at Acme Robotics"), map);
-check("unknown company -> google search",
-  u.startsWith("https://www.google.com/search?q="), true);
+check("unknown company -> ducky redirect",
+  u.startsWith("https://duckduckgo.com/?q="), true);
 check("search is loose (no exact-phrase quotes)",
   decodeURIComponent(u).includes('"'), false);
 check("search appends 'careers'",

@@ -59,9 +59,9 @@ function clean(title, company) {
 
 // Build the URL we navigate to.
 // - If the company is in the curated map → direct jump to its career portal.
-// - Otherwise → a LOOSE Google search. We deliberately do NOT quote the title or
-//   force site:ATS filters: many employers (gov agencies, enterprises) aren't on
-//   Workday/Greenhouse, and a hard filter returns zero results for them.
+// - Otherwise → DuckDuckGo "I'm Feeling Ducky" (leading \), which redirects
+//   straight to the top result (the company's own careers site) instead of a
+//   search-results page.
 export function buildUrl({ title, company }, curatedMap = {}, rawSelection = "") {
   const key = normalizeCompany(company);
   const entry = key && curatedMap[key];
@@ -70,9 +70,8 @@ export function buildUrl({ title, company }, curatedMap = {}, rawSelection = "")
     return entry.searchUrl.replace("{q}", encodeURIComponent(title || rawSelection));
   }
 
-  const terms = cleanQuery(company ? `${company} ${title}` : rawSelection || title);
-  const q = `${terms} careers`;
-  return "https://www.google.com/search?q=" + encodeURIComponent(q);
+  const who = cleanQuery(company || rawSelection || title);
+  return "https://duckduckgo.com/?q=" + encodeURIComponent("\\" + who + " careers");
 }
 
 // Strip noise that hurts recall: parentheticals, slashes, stray punctuation.

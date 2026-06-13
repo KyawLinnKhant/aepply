@@ -112,13 +112,11 @@
     safeSend({ type: "AEPPLY_FIND_JOB", title: meta.title, company: meta.company }, (res) => {
       if (!res || !res.url || cardEl.querySelector("#aepply-company-link")) return;
       const wrap = document.createElement("div");
-      wrap.style.cssText = "margin-top:12px;padding:10px 12px;border-radius:8px;background:#eef4ff;color:#1a3a6b";
-      const co = escapeHtml(meta.company);
+      wrap.style.cssText = "margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #eee";
+      const co = escapeHtml((meta.company || "").replace(/\(.*$/, "").trim()); // drop "(…)"
       wrap.innerHTML =
-        `<b>💡 Apply direct, not Easy Apply</b><br>` +
-        `A direct application on ${co}'s own site is stronger than Easy Apply. ` +
         `<a id="aepply-company-link" href="${res.url}" target="_blank" rel="noopener" ` +
-        `style="color:#2563eb;font-weight:700;text-decoration:none;white-space:nowrap">Open ${co} careers →</a>`;
+        `style="color:#2563eb;font-weight:700;text-decoration:none">Apply directly on ${co} career site →</a>`;
       cardEl.insertBefore(wrap, cardEl.firstChild); // top of the card, always visible
     });
   }
@@ -276,7 +274,7 @@
   function deepReviewButton() {
     const b = document.createElement("button");
     b.id = "aepply-deep-btn";
-    b.textContent = "✨ Deep AI review";
+    b.textContent = "✨ Deep æ review";
     b.style.cssText = [
       "margin-top:12px", "width:100%", "background:#111827", "color:#fff", "border:0",
       "padding:9px", "border-radius:8px", "cursor:pointer", "font:600 13px system-ui",
@@ -347,7 +345,7 @@
         (code === "no-byok" ? ` <a id="aepply-open-opts2" href="#" style="color:#2563eb;font-weight:600">Settings →</a>` : "");
     } else {
       const icon = pickDomainIcon(getJobMeta().title || getJdText().slice(0, 300));
-      div.innerHTML = `<div style="font:800 16px/1.2 system-ui;margin-bottom:4px">${icon} AI review</div>` +
+      div.innerHTML = `<div style="font:800 16px/1.2 system-ui;margin-bottom:4px">${icon} æ review</div>` +
         formatAi(res.text);
     }
     card.appendChild(div);
@@ -363,22 +361,34 @@
   // One domain-appropriate icon based on the role (no emoji spam).
   function pickDomainIcon(text) {
     const s = " " + String(text).toLowerCase() + " ";
+    if (/\b(robotic|robotics|humanoid|unmanned|autonomous (system|vehicle)|\bslam\b|\bros\b)\b/.test(s)) return "🤖";
     if (/\b(nurse|clinical|medical|health|pharma|patient|surgeon|physician|doctor|therapist|dental|biomed)\b/.test(s)) return "💉";
     if (/\b(software|developer|programmer|full[- ]?stack|front[- ]?end|back[- ]?end|devops|data scien|data engineer|machine learning|\bml\b|\bai\b|\bit\b|cloud|cyber|web dev)\b/.test(s)) return "💻";
-    if (/\b(engineer|mechanical|electrical|robotic|hardware|mechatronic|aerospace|civil|manufacturing|chemical|automation|firmware)\b/.test(s)) return "⚙️";
+    if (/\b(engineer|mechanical|electrical|hardware|mechatronic|aerospace|civil|manufacturing|chemical|automation|firmware)\b/.test(s)) return "⚙️";
     if (/\b(finance|financial|marketing|sales|account|consultant|business|operations|strategy|product manager|human resources|\bhr\b|recruit|analyst)\b/.test(s)) return "💼";
     if (/\b(design|designer|ux|ui|creative|brand)\b/.test(s)) return "🎨";
     return "📋";
   }
 
-  // Style the AI text: bold/bigger section labels (Verdict/Strengths/Gaps/Tweaks),
-  // keep body as readable text. No per-line emoji.
+  // Style the AI text line-by-line: bold/bigger section labels, bullets with a
+  // small visible gap between them. No per-line emoji.
   function formatAi(text) {
-    let html = escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
     const labels = ["Verdict", "Strengths", "Gaps", "Risks", "Tweaks", "Recommendation"];
-    const re = new RegExp("(^|<br>)\\s*(" + labels.join("|") + ")\\s*:", "g");
-    html = html.replace(re, (_m, br, label) =>
-      `${br}<div style="font:700 13.5px/1.3 system-ui;color:#111827;margin-top:9px">${label}</div>`);
+    const labelRe = new RegExp("^(" + labels.join("|") + ")\\s*:\\s*(.*)$", "i");
+    let html = "";
+    for (const raw of String(text).split(/\r?\n/)) {
+      let line = escapeHtml(raw).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").trim();
+      if (!line) continue;
+      const m = line.match(labelRe);
+      if (m) {
+        html += `<div style="font:700 13.5px/1.3 system-ui;color:#111827;margin-top:11px;margin-bottom:4px">${m[1]}</div>`;
+        if (m[2]) html += `<div style="margin-bottom:4px">${m[2]}</div>`;
+      } else if (/^[-•]\s+/.test(line)) {
+        html += `<div style="margin:4px 0 4px 2px">• ${line.replace(/^[-•]\s+/, "")}</div>`;
+      } else {
+        html += `<div style="margin-bottom:4px">${line}</div>`;
+      }
+    }
     return html;
   }
 
