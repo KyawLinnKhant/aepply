@@ -134,11 +134,20 @@
       return;
     }
     const btn = e.currentTarget;
+    // If the user has set up a BYOK key, AI review is the default. Otherwise
+    // fall back to the free local keyword score.
+    chrome.storage.local.get("byok").then(({ byok }) => {
+      const hasAI = byok && byok.apiKey && byok.baseUrl;
+      if (hasAI) aiReview(btn);
+      else basicScore(btn);
+    });
+  }
+
+  function basicScore(btn) {
     btn.textContent = "…";
     btn.disabled = true;
     btn.style.opacity = "0.7";
     const started = Date.now();
-
     safeSend({ type: "AEPPLY_SCORE", jdText: getJdText() }, (res) => {
       const wait = Math.max(0, 900 - (Date.now() - started));
       setTimeout(() => {
@@ -147,6 +156,14 @@
         btn.style.opacity = "1";
         renderScore(res);
       }, wait);
+    });
+  }
+
+  // AI review as the default action when a key is configured (consent once).
+  function aiReview(btn) {
+    chrome.storage.local.get("byokConsent").then(({ byokConsent }) => {
+      if (byokConsent) runDeep(btn);
+      else showConsent(btn);
     });
   }
 
@@ -220,17 +237,26 @@
     return b;
   }
 
-  function onDeepClick(e) {
-    const btn = e.currentTarget;
-    chrome.storage.local.get("byokConsent").then(({ byokConsent }) => {
-      if (byokConsent) return runDeep(btn);
-      showConsent(btn);
-    });
+  function onDeepClick(e) { aiReview(e.currentTarget); }
+
+  // A card for AI output — reuses the basic score card if present, else makes one.
+  function ensureCard() {
+    let c = document.getElementById("aepply-score-card");
+    if (!c) {
+      c = card();
+      ensurePanel().appendChild(c);
+      const x = document.createElement("button");
+      x.textContent = "×";
+      x.style.cssText = "position:absolute;top:8px;right:10px;border:0;background:none;font-size:16px;color:#9aa0a6;cursor:pointer";
+      x.addEventListener("click", () => c.remove());
+      c.appendChild(x);
+    }
+    return c;
   }
 
   function showConsent(btn) {
-    const card = document.getElementById("aepply-score-card");
-    if (!card || document.getElementById("aepply-consent")) return;
+    const c = ensureCard();
+    if (document.getElementById("aepply-consent")) return;
     const box = document.createElement("div");
     box.id = "aepply-consent";
     box.style.cssText = "margin-top:10px;padding:10px;border:1px solid #f9ab00;border-radius:8px;background:#fff8e1;color:#3c4043;font-size:12px";
@@ -245,22 +271,24 @@
     ok.addEventListener("click", () => { chrome.storage.local.set({ byokConsent: true }); box.remove(); runDeep(btn); });
     no.addEventListener("click", () => box.remove());
     box.append(ok, no);
-    card.appendChild(box);
+    c.appendChild(box);
   }
 
   function runDeep(btn) {
-    btn.textContent = "✨ Reviewing…";
+    const orig = btn.textContent;          // "æ" (bubble) or "✨ Deep AI review"
+    btn.textContent = orig === "æ" ? "…" : "✨ Reviewing…";
     btn.disabled = true;
+    btn.style.opacity = "0.7";
     safeSend({ type: "AEPPLY_DEEP_REVIEW", jdText: getJdText() }, (res) => {
-      btn.textContent = "✨ Deep AI review";
+      btn.textContent = orig;
       btn.disabled = false;
+      btn.style.opacity = "1";
       renderDeep(res);
     });
   }
 
   function renderDeep(res) {
-    const card = document.getElementById("aepply-score-card");
-    if (!card) return;
+    const card = ensureCard();
     const old = document.getElementById("aepply-deep-out");
     if (old) old.remove();
     const div = document.createElement("div");
