@@ -193,12 +193,7 @@
       safeSend({ type: "AEPPLY_OPEN_OPTIONS" });
       return;
     }
-    const btn = e.currentTarget;
-    // Gate on Terms acceptance before the first action.
-    chrome.storage.local.get("termsAccepted").then(({ termsAccepted }) => {
-      if (termsAccepted !== TERMS_VERSION) renderTerms(btn);
-      else proceedScore(btn);
-    });
+    proceedScore(e.currentTarget);
   }
 
   function proceedScore(btn) {
@@ -210,31 +205,37 @@
     });
   }
 
-  // First-use Terms gate, shown in the card.
-  function renderTerms(btn) {
-    const c = ensureCard();
-    if (document.getElementById("aepply-terms")) return;
-    const box = document.createElement("div");
-    box.id = "aepply-terms";
-    box.style.cssText = "font-size:12px;color:#3c4043;line-height:1.5";
-    box.innerHTML =
-      `<b>Before you use æpply</b><br>` +
-      `æpply gives <b>guidance, not guarantees</b> — fit scores, live/closed status, and AI reviews can be wrong, so always verify a job and your application yourself. ` +
-      `æpply is not affiliated with LinkedIn or any AI provider. AI review sends the job text and your résumé (contact details removed) to the provider you choose, under their terms. ` +
-      `Your data stays on your device; we run no servers and accept no liability for outcomes. ` +
-      `<a id="aepply-terms-full" href="#" style="color:#2563eb;font-weight:600">Read full terms →</a>`;
-    const agree = document.createElement("button");
-    agree.textContent = "I agree & continue";
-    agree.style.cssText = "margin-top:10px;width:100%;padding:8px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;font:600 13px system-ui";
-    agree.addEventListener("click", () => {
-      chrome.storage.local.set({ termsAccepted: TERMS_VERSION });
-      box.remove();
-      proceedScore(btn);
+  // Terms notice — shown automatically once per page load until accepted.
+  let termsShown = false;
+  function maybeShowTerms() {
+    if (termsShown) return;
+    chrome.storage.local.get("termsAccepted").then(({ termsAccepted }) => {
+      if (termsAccepted === TERMS_VERSION) return;
+      termsShown = true;
+      const c = ensureCard();
+      if (document.getElementById("aepply-terms")) return;
+      const box = document.createElement("div");
+      box.id = "aepply-terms";
+      box.style.cssText = "font-size:12px;color:#3c4043;line-height:1.5";
+      box.innerHTML =
+        `<b>Before you use æpply</b><br>` +
+        `æpply gives <b>guidance, not guarantees</b> — fit scores, live/closed status, and AI reviews can be wrong, so always verify a job and your application yourself. ` +
+        `æpply is not affiliated with LinkedIn or any AI provider. AI review sends the job text and your résumé (contact details removed) to the provider you choose, under their terms. ` +
+        `Your data stays on your device; we run no servers and accept no liability for outcomes. ` +
+        `<a id="aepply-terms-full" href="#" style="color:#2563eb;font-weight:600">Read full terms →</a>`;
+      const agree = document.createElement("button");
+      agree.textContent = "I agree";
+      agree.style.cssText = "margin-top:10px;width:100%;padding:8px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;font:600 13px system-ui";
+      agree.addEventListener("click", () => {
+        chrome.storage.local.set({ termsAccepted: TERMS_VERSION });
+        const card = document.getElementById("aepply-score-card");
+        if (card) card.remove();
+      });
+      box.appendChild(agree);
+      c.appendChild(box);
+      const full = document.getElementById("aepply-terms-full");
+      if (full) full.addEventListener("click", (ev) => { ev.preventDefault(); safeSend({ type: "AEPPLY_OPEN_TERMS" }); });
     });
-    box.appendChild(agree);
-    c.appendChild(box);
-    const full = document.getElementById("aepply-terms-full");
-    if (full) full.addEventListener("click", (ev) => { ev.preventDefault(); safeSend({ type: "AEPPLY_OPEN_TERMS" }); });
   }
 
   function basicScore(btn) {
@@ -490,6 +491,7 @@
   // Returns true once "settled" (nothing more to wait for), so polling can stop.
   function evaluate() {
     if (!document.body) return false;
+    maybeShowTerms(); // one-time T&C notice at page start, until accepted
     const linkedin = isLinkedIn();
     const controls = collectApplyControls();
     const applyType = detectApplyType(controls);
