@@ -459,6 +459,16 @@
       s.split(/\s*;\s*|\s+\d+[.)]\s+|\s+[-•]\s+/).map((x) => x.trim()).filter(Boolean);
     const bullet = (t) => `<div style="margin:4px 0 4px 2px">• ${t}</div>`;
     const para = (t) => `<div style="margin-bottom:4px">${t}</div>`;
+    // In the Verdict section: render a leading "72%" big + coloured, then the
+    // reasoning as a paragraph.
+    const verdict = (t) => {
+      const pm = t.match(/^(\d{1,3})\s*%\s*[—:\-]?\s*(.*)$/);
+      if (!pm) return para(t);
+      const pct = +pm[1];
+      const color = pct >= 70 ? "#137333" : pct >= 45 ? "#b06000" : "#c5221f";
+      return `<div style="font:800 26px/1 system-ui;color:${color};margin:2px 0 4px">${pct}%</div>` +
+        (pm[2] ? para(pm[2]) : "");
+    };
 
     let html = "", section = "";
     for (const raw of String(text).split(/\r?\n/)) {
@@ -468,11 +478,15 @@
       if (m) {
         section = m[1].toLowerCase();
         html += `<div style="font:700 13.5px/1.3 system-ui;color:#111827;margin-top:16px;margin-bottom:4px">${m[1]}</div>`;
-        if (m[2]) html += bulletSection.test(section) ? splitItems(m[2]).map(bullet).join("") : para(m[2]);
+        if (m[2]) {
+          html += bulletSection.test(section) ? splitItems(m[2]).map(bullet).join("")
+            : section === "verdict" ? verdict(m[2]) : para(m[2]);
+        }
         continue;
       }
       line = line.replace(/^[-•]\s*/, "");
-      html += bulletSection.test(section) ? bullet(line) : para(line);
+      html += bulletSection.test(section) ? bullet(line)
+        : section === "verdict" ? verdict(line) : para(line);
     }
     return html;
   }
