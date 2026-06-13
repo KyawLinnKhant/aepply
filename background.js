@@ -95,6 +95,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return;
   }
 
+  if (msg.type === "AEPPLY_HAS_AI") {
+    // Tell the content script ONLY whether AI is configured — never the key.
+    chrome.storage.local.get("byok").then(({ byok }) => {
+      sendResponse({ hasAI: !!(byok && byok.apiKey && byok.baseUrl) });
+    });
+    return true; // async
+  }
+
   if (msg.type === "AEPPLY_FIND_JOB") {
     // Easy Apply has no company link — resolve one from title + company via the
     // curated map (direct jump) or smart search fallback.

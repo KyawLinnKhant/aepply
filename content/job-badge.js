@@ -101,23 +101,35 @@
     };
   }
 
-  // For LinkedIn Easy Apply jobs, add a link to the same role on the company's
-  // own career site (Easy Apply has no company link, so we resolve one).
-  function addCompanySiteLink(cardEl) {
+  // Build the hardened "Apply directly…" link element.
+  function injectCompanyLink(cardEl, url, company) {
+    if (cardEl.querySelector("#aepply-company-link")) return;
+    if (!/^https?:\/\//i.test(url)) return; // only http(s) — no javascript:/data: URLs
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #eee";
+    const co = (company || "").replace(/\(.*$/, "").trim(); // drop "(…)"
+    const a = document.createElement("a");
+    a.id = "aepply-company-link";
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.style.cssText = "color:#2563eb;font-weight:700;text-decoration:none";
+    a.textContent = `Apply directly on ${co} career site →`; // textContent = no HTML injection
+    wrap.appendChild(a);
+    cardEl.insertBefore(wrap, cardEl.firstChild); // top of the card, always visible
+  }
+
+  // For LinkedIn Easy Apply jobs, add a link to the company's own career site.
+  // The AI review supplies the URL directly (explicitUrl); the basic score
+  // falls back to a resolved search.
+  function addCompanySiteLink(cardEl, explicitUrl) {
     if (!isLinkedIn()) return;
     if (detectApplyType(collectApplyControls()) !== "easy") return;
-    if (cardEl.querySelector("#aepply-company-link")) return;
     const meta = getJobMeta();
     if (!meta.company) return;
+    if (explicitUrl) { injectCompanyLink(cardEl, explicitUrl, meta.company); return; }
     safeSend({ type: "AEPPLY_FIND_JOB", title: meta.title, company: meta.company }, (res) => {
-      if (!res || !res.url || cardEl.querySelector("#aepply-company-link")) return;
-      const wrap = document.createElement("div");
-      wrap.style.cssText = "margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #eee";
-      const co = escapeHtml((meta.company || "").replace(/\(.*$/, "").trim()); // drop "(…)"
-      wrap.innerHTML =
-        `<a id="aepply-company-link" href="${res.url}" target="_blank" rel="noopener" ` +
-        `style="color:#2563eb;font-weight:700;text-decoration:none">Apply directly on ${co} career site →</a>`;
-      cardEl.insertBefore(wrap, cardEl.firstChild); // top of the card, always visible
+      if (res && res.url) injectCompanyLink(cardEl, res.url, meta.company);
     });
   }
 
@@ -181,11 +193,10 @@
       return;
     }
     const btn = e.currentTarget;
-    // If the user has set up a BYOK key, AI review is the default. Otherwise
-    // fall back to the free local keyword score.
-    chrome.storage.local.get("byok").then(({ byok }) => {
-      const hasAI = byok && byok.apiKey && byok.baseUrl;
-      if (hasAI) aiReview(btn);
+    // Ask the background (which holds the key) whether AI is configured — the
+    // key itself never enters this content script's context.
+    safeSend({ type: "AEPPLY_HAS_AI" }, (res) => {
+      if (res && res.hasAI) aiReview(btn);
       else basicScore(btn);
     });
   }
@@ -349,7 +360,8 @@
         formatAi(res.text);
     }
     card.appendChild(div);
-    if (res && !res.error) addCompanySiteLink(card); // apply-direct on success
+    // Apply-direct link — prefer the URL the AI returned, else resolve one.
+    if (res && !res.error) addCompanySiteLink(card, res.careerUrl);
     const l = document.getElementById("aepply-open-opts2");
     if (l) l.addEventListener("click", (ev) => { ev.preventDefault(); safeSend({ type: "AEPPLY_OPEN_OPTIONS" }); });
   }
@@ -381,7 +393,7 @@
       if (!line) continue;
       const m = line.match(labelRe);
       if (m) {
-        html += `<div style="font:700 13.5px/1.3 system-ui;color:#111827;margin-top:11px;margin-bottom:4px">${m[1]}</div>`;
+        html += `<div style="font:700 13.5px/1.3 system-ui;color:#111827;margin-top:16px;margin-bottom:4px">${m[1]}</div>`;
         if (m[2]) html += `<div style="margin-bottom:4px">${m[2]}</div>`;
       } else if (/^[-•]\s+/.test(line)) {
         html += `<div style="margin:4px 0 4px 2px">• ${line.replace(/^[-•]\s+/, "")}</div>`;

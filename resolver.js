@@ -70,8 +70,10 @@ export function buildUrl({ title, company }, curatedMap = {}, rawSelection = "")
     return entry.searchUrl.replace("{q}", encodeURIComponent(title || rawSelection));
   }
 
+  // Basic-mode fallback (no AI): a normal search that reliably opens. The AI
+  // review supplies the real career-portal URL directly when a key is set.
   const who = cleanQuery(company || rawSelection || title);
-  return "https://duckduckgo.com/?q=" + encodeURIComponent("\\" + who + " careers");
+  return "https://duckduckgo.com/?q=" + encodeURIComponent(who + " careers");
 }
 
 // Strip noise that hurts recall: parentheticals, slashes, stray punctuation.
