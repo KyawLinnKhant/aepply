@@ -1,4 +1,4 @@
-# Æpply
+# æpply
 
 **Æ = Apply × Evaluate.** Apply direct (not just Easy Apply) and evaluate your fit — privately, on your own machine.
 

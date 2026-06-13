@@ -2,6 +2,7 @@
 // and answers liveness checks from the content script.
 import { parseSelection, buildUrl } from "./resolver.js";
 import { classifyLiveness } from "./lib/liveness.js";
+import { scoreResume } from "./lib/grader.js";
 
 const MENU_ID = "career-jump-find";
 
@@ -65,8 +66,29 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 // Content script asks "is this posting live?" — we run the ported career-ops
 // classifier and reply. Pure logic, instant, no network, no LLM.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (msg && msg.type === "AEPPLY_LIVENESS") {
+  if (!msg) return;
+
+  if (msg.type === "AEPPLY_LIVENESS") {
     sendResponse(classifyLiveness(msg.payload || {}));
+    return; // synchronous
   }
-  // synchronous response; no need to return true
+
+  if (msg.type === "AEPPLY_SCORE") {
+    // Read the user's résumé from LOCAL storage (never synced, never sent out)
+    // and score it against the JD entirely on-device.
+    chrome.storage.local.get("masterCv").then(({ masterCv }) => {
+      if (!masterCv || !masterCv.trim()) {
+        sendResponse({ error: "no-resume" });
+      } else {
+        sendResponse(scoreResume(msg.jdText || "", masterCv));
+      }
+    });
+    return true; // async response
+  }
+
+  if (msg.type === "AEPPLY_OPEN_OPTIONS") {
+    chrome.runtime.openOptionsPage();
+    sendResponse({ ok: true });
+    return;
+  }
 });

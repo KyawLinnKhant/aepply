@@ -1,5 +1,6 @@
 import { parseSelection, buildUrl } from "./resolver.js";
 import { classifyLiveness } from "./lib/liveness.js";
+import { scoreResume, extractSkills } from "./lib/grader.js";
 import { readFileSync } from "node:fs";
 
 const map = JSON.parse(readFileSync("./companies.json", "utf8"));
@@ -62,6 +63,22 @@ check("expired: thin nav/footer-only page",
   classifyLiveness({ bodyText: "Home About Contact" }).result, "expired");
 check("uncertain: content but no apply control",
   classifyLiveness({ bodyText: "Great role doing great things. " + longBody }).result, "uncertain");
+
+// --- résumé scoring ---
+check("extractSkills finds multiword + synonym",
+  [...extractSkills("We use Machine Learning and k8s daily")].sort().join(","),
+  "kubernetes,machine learning");
+
+let s = scoreResume(
+  "Required: Python, Kubernetes, PyTorch, machine learning.",
+  "I built models in Python and PyTorch with strong machine learning background."
+);
+check("score: 3/4 skills matched", s.score, 75);
+check("score: kubernetes is missing", s.missing.includes("kubernetes"), true);
+check("score: python is matched", s.matched.includes("python"), true);
+
+check("score: empty JD → null score",
+  scoreResume("", "python developer").score, null);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

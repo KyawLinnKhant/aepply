@@ -1,12 +1,12 @@
-# Privacy Policy — Æpply
+# Privacy Policy — æpply
 
 _Last updated: 2026-06-14_
 
-Æpply is designed to collect **nothing**. This policy explains exactly what the extension does and does not do.
+æpply is designed to collect **nothing**. This policy explains exactly what the extension does and does not do.
 
 ## What we collect
 
-**Nothing.** Æpply does not collect, store, transmit, or sell any personal data.
+**Nothing.** æpply does not collect, store, transmit, or sell any personal data.
 
 ## What the extension does
 
@@ -27,7 +27,7 @@ The extension requests **no host permissions** and does **not** read the content
 
 ## Third parties
 
-When the extension opens a search results page or a company career site, you are subject to that site's own privacy policy (e.g. Google, Workday, Greenhouse). Æpply has no control over those sites.
+When the extension opens a search results page or a company career site, you are subject to that site's own privacy policy (e.g. Google, Workday, Greenhouse). æpply has no control over those sites.
 
 ## Contact
 

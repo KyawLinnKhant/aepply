@@ -1,7 +1,7 @@
 # Chrome Web Store listing — copy/paste
 
 ## Name (max 45 chars)
-Æpply — Find the real job post
+æpply — Find the real job post
 
 ## Summary / short description (max 132 chars)
 Select a job title + company anywhere, right-click, and jump straight to the real posting on the company's career site.
@@ -15,7 +15,7 @@ English
 ## Detailed description
 Stop copy-pasting company names into Google.
 
-See a job on LinkedIn, a newsletter, or anywhere on the web? Just **select the text** (e.g. "Design Engineer at Dyson"), **right-click**, and choose **"Find this job"**. Æpply takes you straight to the real posting on the company's own career portal — Workday, Greenhouse, Lever, Ashby, and more.
+See a job on LinkedIn, a newsletter, or anywhere on the web? Just **select the text** (e.g. "Design Engineer at Dyson"), **right-click**, and choose **"Find this job"**. æpply takes you straight to the real posting on the company's own career portal — Workday, Greenhouse, Lever, Ashby, and more.
 
 HOW IT WORKS
 • Select a job title and company name on any page.

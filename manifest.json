@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Æpply — Apply & Evaluate",
+  "name": "æpply — Apply & Evaluate",
   "version": "0.1.0",
   "description": "Apply direct, not just Easy Apply: jump from a job posting to the company's own career portal, and evaluate your fit — all privately, on your machine.",
   "permissions": ["contextMenus", "storage"],
@@ -13,14 +13,26 @@
       "matches": [
         "*://*.linkedin.com/jobs/*",
         "*://*.indeed.com/*",
+        "*://*.glassdoor.com/*",
+        "*://*.glassdoor.co.in/*",
+        "*://*.jobstreet.com/*",
+        "*://*.jobstreet.com.sg/*",
+        "*://*.jobstreet.com.my/*",
+        "*://*.jobstreet.com.ph/*",
+        "*://*.jobstreet.co.id/*",
+        "*://*.joinhandshake.com/*",
+        "*://*.myworkdayjobs.com/*",
+        "*://*.ashbyhq.com/*",
         "*://boards.greenhouse.io/*",
         "*://job-boards.greenhouse.io/*",
         "*://*.greenhouse.io/*",
         "*://jobs.lever.co/*",
-        "*://*.ashbyhq.com/*",
-        "*://*.myworkdayjobs.com/*",
         "*://*.smartrecruiters.com/*",
-        "*://*.workable.com/*"
+        "*://*.workable.com/*",
+        "*://*.bamboohr.com/*",
+        "*://*.icims.com/*",
+        "*://*.ziprecruiter.com/*",
+        "*://wellfound.com/*"
       ],
       "js": ["content/job-badge.js"],
       "run_at": "document_idle"

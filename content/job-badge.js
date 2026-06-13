@@ -1,13 +1,15 @@
-// content/job-badge.js — classic content script (no ES imports allowed here).
-// Scrapes the current page, asks the background SW to classify liveness, and
-// renders a small badge. Re-runs on SPA navigation (LinkedIn, etc.).
+// content/job-badge.js — LinkedIn job pages only (classic content script).
+// Rules:
+//   • Easy Apply job  → validate liveness (✓ live / ⚠ closed).
+//   • Embedded "Apply on company website" → always "unverified" (you'd just
+//     click the link; we don't validate those).
+//   • A clickable "Score fit" button grades your résumé vs the JD on-device.
 
 (() => {
-  const BADGE_ID = "aepply-liveness-badge";
+  const PANEL_ID = "aepply-panel";
   let lastUrl = "";
 
-  // Collect the text of anything that looks like an interactive control, so the
-  // classifier can spot a visible Apply button (= active posting).
+  // ---- page scraping -------------------------------------------------------
   function collectApplyControls() {
     const nodes = document.querySelectorAll(
       'button, a, [role="button"], input[type="submit"], input[type="button"]'
@@ -21,60 +23,198 @@
     return out;
   }
 
-  function buildPayload() {
-    return {
-      status: 0, // page already rendered in the browser; HTTP status unknown here
-      finalUrl: location.href,
-      bodyText: (document.body && document.body.innerText) || "",
-      applyControls: collectApplyControls(),
-    };
+  // "easy" | "embedded" | "none"
+  function detectApplyType(controls) {
+    if (controls.some((c) => /easy apply/i.test(c))) return "easy";
+    if (controls.some((c) => /\bapply\b/i.test(c) && !/easy apply/i.test(c))) return "embedded";
+    return "none";
   }
 
-  const STYLES = {
-    active:   { bg: "#e6f4ea", fg: "#137333", label: "✓ Live posting" },
-    expired:  { bg: "#fce8e6", fg: "#c5221f", label: "⚠ Likely closed" },
-    uncertain:{ bg: "#f1f3f4", fg: "#5f6368", label: "? Unverified" },
+  function getJdText() {
+    const sels = [
+      // LinkedIn
+      ".jobs-description__content", "#job-details", ".jobs-box__html-content",
+      ".jobs-description-content__text",
+      // Indeed
+      "#jobDescriptionText",
+      // Workday
+      "[data-automation-id='jobPostingDescription']",
+      // Greenhouse
+      "#content", ".job__description",
+      // Ashby / Lever / Glassdoor (class fragments)
+      "[class*='_descriptionText']", ".posting-page", "[class*='JobDetails_jobDescription']",
+      // generic
+      "article",
+    ];
+    for (const s of sels) {
+      const el = document.querySelector(s);
+      if (el && el.innerText && el.innerText.length > 200) return el.innerText;
+    }
+    return (document.body && document.body.innerText) || "";
+  }
+
+  const isLinkedIn = () => /(^|\.)linkedin\.com$/i.test(location.hostname);
+
+  // ---- UI ------------------------------------------------------------------
+  const PILL = {
+    active:    { bg: "#e6f4ea", fg: "#137333", label: "✓ Live posting" },
+    expired:   { bg: "#fce8e6", fg: "#c5221f", label: "⚠ Likely closed" },
+    uncertain: { bg: "#f1f3f4", fg: "#5f6368", label: "? Unverified" },
   };
 
-  function renderBadge(verdict) {
-    const style = STYLES[verdict.result] || STYLES.uncertain;
-    let el = document.getElementById(BADGE_ID);
-    if (!el) {
-      el = document.createElement("div");
-      el.id = BADGE_ID;
-      el.style.cssText = [
-        "position:fixed", "top:16px", "right:16px", "z-index:2147483647",
-        "font:600 13px/1.4 system-ui,sans-serif", "padding:8px 12px",
-        "border-radius:999px", "box-shadow:0 2px 8px rgba(0,0,0,.18)",
-        "cursor:default", "user-select:none", "transition:opacity .2s",
-      ].join(";");
-      el.title = "Æpply — Apply & Evaluate";
-      document.documentElement.appendChild(el);
+  function ensurePanel() {
+    let panel = document.getElementById(PANEL_ID);
+    if (panel) return panel;
+    panel = document.createElement("div");
+    panel.id = PANEL_ID;
+    panel.style.cssText = [
+      "position:fixed", "top:16px", "right:16px", "z-index:2147483647",
+      "display:flex", "flex-direction:column", "gap:6px", "align-items:flex-end",
+      "font:600 13px/1.4 system-ui,sans-serif",
+    ].join(";");
+    document.documentElement.appendChild(panel);
+    return panel;
+  }
+
+  function pillEl(result, reason) {
+    const s = PILL[result] || PILL.uncertain;
+    const el = document.createElement("div");
+    el.style.cssText = [
+      `background:${s.bg}`, `color:${s.fg}`, "padding:8px 12px", "border-radius:999px",
+      "box-shadow:0 2px 8px rgba(0,0,0,.18)", "user-select:none", "white-space:nowrap",
+    ].join(";");
+    el.textContent = `æ  ${s.label}`;
+    el.title = `æpply: ${reason || ""}`;
+    return el;
+  }
+
+  function scoreButton() {
+    const btn = document.createElement("button");
+    btn.textContent = "æ  Score fit";
+    btn.style.cssText = [
+      "background:#2563eb", "color:#fff", "border:0", "padding:8px 12px",
+      "border-radius:999px", "box-shadow:0 2px 8px rgba(0,0,0,.18)", "cursor:pointer",
+      "font:600 13px/1.4 system-ui,sans-serif",
+    ].join(";");
+    btn.addEventListener("click", onScoreClick);
+    return btn;
+  }
+
+  function card(html) {
+    const c = document.createElement("div");
+    c.style.cssText = [
+      "background:#fff", "color:#1a1a1a", "border:1px solid #e0e0e0",
+      "padding:10px 12px", "border-radius:12px", "box-shadow:0 4px 14px rgba(0,0,0,.18)",
+      "max-width:260px", "font:500 12px/1.5 system-ui,sans-serif", "text-align:left",
+    ].join(";");
+    c.innerHTML = html;
+    return c;
+  }
+
+  function onScoreClick(e) {
+    const btn = e.currentTarget;
+    btn.textContent = "æ  Scoring…";
+    btn.disabled = true;
+    btn.style.opacity = "0.7";
+    const started = Date.now();
+
+    chrome.runtime.sendMessage({ type: "AEPPLY_SCORE", jdText: getJdText() }, (res) => {
+      // keep "Scoring…" visible briefly so it reads as work happening
+      const wait = Math.max(0, 900 - (Date.now() - started));
+      setTimeout(() => {
+        btn.textContent = "æ  Score fit";
+        btn.disabled = false;
+        btn.style.opacity = "1";
+        renderScore(res);
+      }, wait);
+    });
+  }
+
+  function renderScore(res) {
+    const panel = ensurePanel();
+    const old = document.getElementById("aepply-score-card");
+    if (old) old.remove();
+
+    let c;
+    if (!res || res.error === "no-resume") {
+      c = card(
+        `<b>Add your résumé first.</b><br>Open settings to paste it (stored only on your device).<br>` +
+        `<a id="aepply-open-opts" href="#" style="color:#2563eb">Open settings →</a>`
+      );
+    } else if (res.score === null) {
+      c = card(`Couldn't read enough of the job description to score.`);
+    } else {
+      const color = res.score >= 70 ? "#137333" : res.score >= 45 ? "#b06000" : "#c5221f";
+      const missing = (res.missing || []).slice(0, 6);
+      c = card(
+        `<div style="font:700 18px/1.2 system-ui"><span style="color:${color}">${res.score}%</span> fit ` +
+        `<span style="color:#5f6368;font:500 11px/1 system-ui">(${res.matched.length}/${res.jdCount} skills)</span></div>` +
+        (missing.length
+          ? `<div style="margin-top:6px;color:#5f6368">Missing: ${missing.map(escapeHtml).join(", ")}</div>`
+          : `<div style="margin-top:6px;color:#137333">You hit every skill in the JD 🎯</div>`)
+      );
     }
-    el.style.background = style.bg;
-    el.style.color = style.fg;
-    el.textContent = `Æ  ${style.label}`;
-    el.title = `Æpply: ${verdict.reason}`;
+    c.id = "aepply-score-card";
+    panel.appendChild(c);
+
+    const link = document.getElementById("aepply-open-opts");
+    if (link) link.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      chrome.runtime.sendMessage({ type: "AEPPLY_OPEN_OPTIONS" });
+    });
+  }
+
+  const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (m) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+
+  // ---- orchestration -------------------------------------------------------
+  // Liveness pill: LinkedIn only (Easy Apply = validate; embedded = unverified).
+  // Score button: every portal where we detect a job posting.
+  function render({ linkedin, applyType, verdict, isJobPage }) {
+    const panel = ensurePanel();
+    panel.innerHTML = "";
+    let shown = false;
+
+    if (linkedin && applyType === "easy" && verdict) {
+      panel.appendChild(pillEl(verdict.result, verdict.reason));
+      shown = true;
+    } else if (linkedin && applyType === "embedded") {
+      panel.appendChild(pillEl("uncertain", "Apply on company site — not validated"));
+      shown = true;
+    }
+
+    if (isJobPage) {
+      panel.appendChild(scoreButton());
+      shown = true;
+    }
+    if (!shown) panel.remove();
   }
 
   function evaluate() {
     if (!document.body) return;
-    chrome.runtime.sendMessage({ type: "AEPPLY_LIVENESS", payload: buildPayload() }, (verdict) => {
-      if (chrome.runtime.lastError || !verdict) return;
-      renderBadge(verdict);
-    });
+    const linkedin = isLinkedIn();
+    const controls = collectApplyControls();
+    const applyType = detectApplyType(controls);
+    const isJobPage = applyType !== "none";
+
+    if (linkedin && applyType === "easy") {
+      const payload = { status: 0, finalUrl: location.href, bodyText: document.body.innerText || "", applyControls: controls };
+      chrome.runtime.sendMessage({ type: "AEPPLY_LIVENESS", payload }, (verdict) => {
+        if (chrome.runtime.lastError) return;
+        render({ linkedin, applyType, verdict, isJobPage: true });
+      });
+    } else {
+      render({ linkedin, applyType, verdict: null, isJobPage });
+    }
   }
 
-  // Initial run (slight delay so SPA content can hydrate).
-  setTimeout(evaluate, 800);
-
-  // Re-run when the SPA changes URL without a full reload.
+  setTimeout(evaluate, 1000);
   setInterval(() => {
     if (location.href !== lastUrl) {
       lastUrl = location.href;
-      const old = document.getElementById(BADGE_ID);
-      if (old) old.remove();
-      setTimeout(evaluate, 800);
+      const p = document.getElementById(PANEL_ID);
+      if (p) p.remove();
+      setTimeout(evaluate, 1000);
     }
-  }, 1000);
+  }, 1200);
 })();
