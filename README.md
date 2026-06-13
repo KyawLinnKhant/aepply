@@ -1,6 +1,6 @@
 # æpply
 
-**Æ = Apply × Evaluate.** Apply direct (not just Easy Apply) and evaluate your fit — privately, on your own machine.
+**æ = Apply × Evaluate.** Apply direct (not just Easy Apply) and evaluate your fit — privately, on your own machine.
 
 Select a job title + company anywhere (e.g. **"Design Engineer at Dyson"**), right-click → **Find this job**, and the extension opens the exact posting on the company's own career portal.
 

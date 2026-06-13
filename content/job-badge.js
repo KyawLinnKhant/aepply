@@ -9,6 +9,25 @@
   const PANEL_ID = "aepply-panel";
   let lastUrl = "";
 
+  // After a dev-mode extension reload, this content script is orphaned: its
+  // chrome.runtime context is invalid and any call throws / returns
+  // chrome-extension://invalid/. Guard every message so it fails silently and
+  // stops polling instead of spamming the console. (Refresh the tab to recover.)
+  function contextAlive() {
+    try { return !!(chrome.runtime && chrome.runtime.id); } catch (e) { return false; }
+  }
+  function safeSend(msg, cb) {
+    if (!contextAlive()) { stopPolling(); return; }
+    try {
+      chrome.runtime.sendMessage(msg, (res) => {
+        if (chrome.runtime.lastError) return;
+        if (cb) cb(res);
+      });
+    } catch (e) {
+      stopPolling(); // context invalidated mid-flight
+    }
+  }
+
   // ---- page scraping -------------------------------------------------------
   function collectApplyControls() {
     const nodes = document.querySelectorAll(
@@ -118,7 +137,7 @@
     btn.style.opacity = "0.7";
     const started = Date.now();
 
-    chrome.runtime.sendMessage({ type: "AEPPLY_SCORE", jdText: getJdText() }, (res) => {
+    safeSend({ type: "AEPPLY_SCORE", jdText: getJdText() }, (res) => {
       // keep "Scoring…" visible briefly so it reads as work happening
       const wait = Math.max(0, 900 - (Date.now() - started));
       setTimeout(() => {
@@ -160,7 +179,7 @@
     const link = document.getElementById("aepply-open-opts");
     if (link) link.addEventListener("click", (ev) => {
       ev.preventDefault();
-      chrome.runtime.sendMessage({ type: "AEPPLY_OPEN_OPTIONS" });
+      safeSend({ type: "AEPPLY_OPEN_OPTIONS" });
     });
   }
 
@@ -190,31 +209,70 @@
     if (!shown) panel.remove();
   }
 
+  function looksLikeJobPage(linkedin, applyType, jdLen) {
+    if (applyType !== "none") return true;
+    if (jdLen > 600) return true;
+    if (linkedin) {
+      return /\/jobs\/(view|search|collections)/.test(location.pathname) ||
+             /currentjobid=/i.test(location.search);
+    }
+    return false;
+  }
+
+  // Returns true once "settled" (nothing more to wait for), so polling can stop.
   function evaluate() {
-    if (!document.body) return;
+    if (!document.body) return false;
     const linkedin = isLinkedIn();
     const controls = collectApplyControls();
     const applyType = detectApplyType(controls);
-    const isJobPage = applyType !== "none";
+    const isJobPage = looksLikeJobPage(linkedin, applyType, getJdText().length);
+
+    if (!isJobPage) {
+      const p = document.getElementById(PANEL_ID);
+      if (p) p.remove();
+      return false; // keep polling a bit in case content is still loading
+    }
 
     if (linkedin && applyType === "easy") {
       const payload = { status: 0, finalUrl: location.href, bodyText: document.body.innerText || "", applyControls: controls };
-      chrome.runtime.sendMessage({ type: "AEPPLY_LIVENESS", payload }, (verdict) => {
-        if (chrome.runtime.lastError) return;
+      safeSend({ type: "AEPPLY_LIVENESS", payload }, (verdict) => {
         render({ linkedin, applyType, verdict, isJobPage: true });
       });
-    } else {
-      render({ linkedin, applyType, verdict: null, isJobPage });
+      return true; // got the pill — settled
     }
+    if (linkedin && applyType === "embedded") {
+      render({ linkedin, applyType, verdict: null, isJobPage: true });
+      return true;
+    }
+
+    // Job page, but apply type not resolved yet (LinkedIn still loading) or a
+    // non-LinkedIn portal. Show the Score button now; on LinkedIn keep polling
+    // so the live/unverified pill can still appear once the button loads.
+    render({ linkedin, applyType: "none", verdict: null, isJobPage: true });
+    return !linkedin;
   }
 
-  setTimeout(evaluate, 1000);
+  // Poll because LinkedIn (and other SPAs) hydrate content asynchronously —
+  // a single shot at load time misses the Apply button and JD.
+  let pollTimer = null;
+  function startPolling() {
+    stopPolling();
+    let n = 0;
+    const tryOnce = () => { if (evaluate() || ++n >= 10) stopPolling(); };
+    setTimeout(tryOnce, 500);
+    pollTimer = setInterval(tryOnce, 800);
+  }
+  function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+  startPolling();
+
+  // Re-run on SPA navigation (URL changes without a full reload).
   setInterval(() => {
     if (location.href !== lastUrl) {
       lastUrl = location.href;
       const p = document.getElementById(PANEL_ID);
       if (p) p.remove();
-      setTimeout(evaluate, 1000);
+      startPolling();
     }
-  }, 1200);
+  }, 1000);
 })();
