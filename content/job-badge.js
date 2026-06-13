@@ -449,24 +449,30 @@
     return "📋";
   }
 
-  // Style the AI text line-by-line: bold/bigger section labels, bullets with a
-  // small visible gap between them. No per-line emoji.
+  // Style the AI text. Strengths/Gaps/Tweaks render as bullets no matter how the
+  // model formats them (bullets, one-per-line, or a semicolon/numbered list).
   function formatAi(text) {
     const labels = ["Verdict", "Strengths", "Gaps", "Risks", "Tweaks", "Recommendation"];
     const labelRe = new RegExp("^(" + labels.join("|") + ")\\s*:\\s*(.*)$", "i");
-    let html = "";
+    const bulletSection = /^(strengths|gaps|risks|tweaks)$/i;
+    const splitItems = (s) =>
+      s.split(/\s*;\s*|\s+\d+[.)]\s+|\s+[-•]\s+/).map((x) => x.trim()).filter(Boolean);
+    const bullet = (t) => `<div style="margin:4px 0 4px 2px">• ${t}</div>`;
+    const para = (t) => `<div style="margin-bottom:4px">${t}</div>`;
+
+    let html = "", section = "";
     for (const raw of String(text).split(/\r?\n/)) {
       let line = escapeHtml(raw).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").trim();
       if (!line) continue;
       const m = line.match(labelRe);
       if (m) {
+        section = m[1].toLowerCase();
         html += `<div style="font:700 13.5px/1.3 system-ui;color:#111827;margin-top:16px;margin-bottom:4px">${m[1]}</div>`;
-        if (m[2]) html += `<div style="margin-bottom:4px">${m[2]}</div>`;
-      } else if (/^[-•]\s+/.test(line)) {
-        html += `<div style="margin:4px 0 4px 2px">• ${line.replace(/^[-•]\s+/, "")}</div>`;
-      } else {
-        html += `<div style="margin-bottom:4px">${line}</div>`;
+        if (m[2]) html += bulletSection.test(section) ? splitItems(m[2]).map(bullet).join("") : para(m[2]);
+        continue;
       }
+      line = line.replace(/^[-•]\s*/, "");
+      html += bulletSection.test(section) ? bullet(line) : para(line);
     }
     return html;
   }
