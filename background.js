@@ -95,6 +95,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return;
   }
 
+  if (msg.type === "AEPPLY_FIND_JOB") {
+    // Easy Apply has no company link — resolve one from title + company via the
+    // curated map (direct jump) or smart search fallback.
+    (async () => {
+      if (Object.keys(curatedMap).length === 0) await loadCuratedMap();
+      const title = msg.title || "", company = msg.company || "";
+      const url = buildUrl({ title, company }, curatedMap, `${title} at ${company}`);
+      sendResponse({ url });
+    })();
+    return true; // async
+  }
+
   if (msg.type === "AEPPLY_DEEP_REVIEW") {
     // Optional BYOK AI review. Résumé + key live in LOCAL storage. We strip PII
     // from the résumé before it ever leaves the machine.

@@ -74,6 +74,53 @@
 
   const isLinkedIn = () => /(^|\.)linkedin\.com$/i.test(location.hostname);
 
+  // Pull job title + company off a LinkedIn job page (for the apply-direct link).
+  function getJobMeta() {
+    const pick = (sels) => {
+      for (const s of sels) {
+        const el = document.querySelector(s);
+        const t = el && el.innerText && el.innerText.trim();
+        if (t) return t.split("\n")[0].trim();
+      }
+      return "";
+    };
+    return {
+      title: pick([
+        ".job-details-jobs-unified-top-card__job-title",
+        ".jobs-unified-top-card__job-title",
+        "h1",
+      ]),
+      company: pick([
+        ".job-details-jobs-unified-top-card__company-name a",
+        ".job-details-jobs-unified-top-card__company-name",
+        ".jobs-unified-top-card__company-name a",
+        ".jobs-unified-top-card__company-name",
+      ]),
+    };
+  }
+
+  // For LinkedIn Easy Apply jobs, add a link to the same role on the company's
+  // own career site (Easy Apply has no company link, so we resolve one).
+  function addCompanySiteLink(cardEl) {
+    if (!isLinkedIn()) return;
+    if (detectApplyType(collectApplyControls()) !== "easy") return;
+    if (cardEl.querySelector("#aepply-company-link")) return;
+    const meta = getJobMeta();
+    if (!meta.company) return;
+    safeSend({ type: "AEPPLY_FIND_JOB", title: meta.title, company: meta.company }, (res) => {
+      if (!res || !res.url || cardEl.querySelector("#aepply-company-link")) return;
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "margin-top:12px;padding:10px 12px;border-radius:8px;background:#eef4ff;color:#1a3a6b";
+      const co = escapeHtml(meta.company);
+      wrap.innerHTML =
+        `<b>💡 Apply direct, not Easy Apply</b><br>` +
+        `A direct application on ${co}'s own site is stronger than Easy Apply. ` +
+        `<a id="aepply-company-link" href="${res.url}" target="_blank" rel="noopener" ` +
+        `style="color:#2563eb;font-weight:700;text-decoration:none;white-space:nowrap">Open ${co} careers →</a>`;
+      cardEl.appendChild(wrap);
+    });
+  }
+
   // ---- UI ------------------------------------------------------------------
   function ensurePanel() {
     let panel = document.getElementById(PANEL_ID);
@@ -212,8 +259,11 @@
 
     panel.appendChild(c);
 
-    // Real score → offer the optional AI deep review.
-    if (res && res.verdict && res.score !== null) c.appendChild(deepReviewButton());
+    // Real score → offer the optional AI deep review + apply-direct link.
+    if (res && res.verdict && res.score !== null) {
+      c.appendChild(deepReviewButton());
+      addCompanySiteLink(c);
+    }
 
     const x = document.getElementById("aepply-card-x");
     if (x) x.addEventListener("click", () => c.remove());
@@ -306,6 +356,7 @@
       div.innerHTML = `<b>✨ AI review</b><br>${mdLite(res.text)}`;
     }
     card.appendChild(div);
+    if (res && !res.error) addCompanySiteLink(card); // apply-direct on success
     const l = document.getElementById("aepply-open-opts2");
     if (l) l.addEventListener("click", (ev) => { ev.preventDefault(); safeSend({ type: "AEPPLY_OPEN_OPTIONS" }); });
   }
