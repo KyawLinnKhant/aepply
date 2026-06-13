@@ -449,44 +449,62 @@
     return "📋";
   }
 
-  // Style the AI text. Strengths/Gaps/Tweaks render as bullets no matter how the
-  // model formats them (bullets, one-per-line, or a semicolon/numbered list).
+  // Render the AI review as pastel "bubbles" — one card per section.
   function formatAi(text) {
     const labels = ["Verdict", "Strengths", "Gaps", "Risks", "Tweaks", "Recommendation"];
     const labelRe = new RegExp("^(" + labels.join("|") + ")\\s*:\\s*(.*)$", "i");
-    const bulletSection = /^(strengths|gaps|risks|tweaks)$/i;
     const splitItems = (s) =>
       s.split(/\s*;\s*|\s+\d+[.)]\s+|\s+[-•]\s+/).map((x) => x.trim()).filter(Boolean);
-    const bullet = (t) => `<div style="margin:4px 0 4px 2px">• ${t}</div>`;
-    const para = (t) => `<div style="margin-bottom:4px">${t}</div>`;
-    // In the Verdict section: render a leading "72%" big + coloured, then the
-    // reasoning as a paragraph.
-    const verdict = (t) => {
-      const pm = t.match(/^(\d{1,3})\s*%\s*[—:\-]?\s*(.*)$/);
-      if (!pm) return para(t);
-      const pct = +pm[1];
-      const color = pct >= 70 ? "#137333" : pct >= 45 ? "#b06000" : "#c5221f";
-      return `<div style="font:800 26px/1 system-ui;color:${color};margin:2px 0 4px">${pct}%</div>` +
-        (pm[2] ? para(pm[2]) : "");
-    };
+    const esc = (s) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 
-    let html = "", section = "";
+    // Group lines into sections.
+    const sections = [];
+    let cur = null;
     for (const raw of String(text).split(/\r?\n/)) {
-      let line = escapeHtml(raw).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").trim();
+      const line = raw.trim();
       if (!line) continue;
       const m = line.match(labelRe);
-      if (m) {
-        section = m[1].toLowerCase();
-        html += `<div style="font:700 13.5px/1.3 system-ui;color:#111827;margin-top:16px;margin-bottom:4px">${m[1]}</div>`;
-        if (m[2]) {
-          html += bulletSection.test(section) ? splitItems(m[2]).map(bullet).join("")
-            : section === "verdict" ? verdict(m[2]) : para(m[2]);
-        }
-        continue;
+      if (m) { cur = { name: m[1], lines: [] }; sections.push(cur); if (m[2]) cur.lines.push(m[2]); }
+      else { if (!cur) { cur = { name: "", lines: [] }; sections.push(cur); } cur.lines.push(line.replace(/^[-•]\s*/, "")); }
+    }
+
+    const THEME = {
+      verdict:        { bg: "#e8f0fe", fg: "#1f3a5f", head: "#1967d2" }, // pastel blue
+      strengths:      { bg: "#f3e8fd", fg: "#46286e", head: "#7b3fe4" }, // pastel purple
+      gaps:           { bg: "#fde8ef", fg: "#7a2447", head: "#c5226c" }, // pastel pink
+      risks:          { bg: "#fde8ef", fg: "#7a2447", head: "#c5226c" }, // pastel pink
+      tweaks:         { bg: "#fef6da", fg: "#5c4a00", head: "#b07c00" }, // pastel yellow
+      recommendation: { bg: "#e8f0fe", fg: "#1f3a5f", head: "#1967d2" },
+      "":             { bg: "#f1f3f4", fg: "#3c4043", head: "#5f6368" },
+    };
+    const bulletKind = /^(strengths|gaps|risks|tweaks)$/i;
+
+    let html = "";
+    for (const sec of sections) {
+      const key = sec.name.toLowerCase();
+      const t = THEME[key] || THEME[""];
+      let body = "";
+
+      if (key === "verdict") {
+        const joined = sec.lines.join(" ");
+        const pm = joined.match(/(\d{1,3})\s*%\s*[—:\-]?\s*([\s\S]*)$/);
+        if (pm) {
+          const pct = +pm[1];
+          const c = pct >= 70 ? "#137333" : pct >= 45 ? "#b06000" : "#c5221f";
+          body += `<div style="font:800 26px/1 system-ui;color:${c};margin-bottom:4px">${pct}%</div>`;
+          if (pm[2].trim()) body += `<div>${esc(pm[2].trim())}</div>`;
+        } else body += `<div>${esc(joined)}</div>`;
+      } else if (bulletKind.test(key)) {
+        body += sec.lines.flatMap(splitItems)
+          .map((i) => `<div style="margin:3px 0 3px 2px">• ${esc(i)}</div>`).join("");
+      } else {
+        body += sec.lines.map((l) => `<div style="margin-bottom:3px">${esc(l)}</div>`).join("");
       }
-      line = line.replace(/^[-•]\s*/, "");
-      html += bulletSection.test(section) ? bullet(line)
-        : section === "verdict" ? verdict(line) : para(line);
+
+      const heading = sec.name
+        ? `<div style="font:700 11px system-ui;color:${t.head};text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px">${esc(sec.name)}</div>`
+        : "";
+      html += `<div style="background:${t.bg};color:${t.fg};border-radius:12px;padding:10px 12px;margin-bottom:8px">${heading}${body}</div>`;
     }
     return html;
   }
