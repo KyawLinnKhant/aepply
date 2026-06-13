@@ -21,14 +21,49 @@ document.getElementById("saveResume").addEventListener("click", async () => {
 const baseUrl = document.getElementById("baseUrl");
 const model = document.getElementById("model");
 const apiKey = document.getElementById("apiKey");
+const provider = document.getElementById("provider");
+const providerHint = document.getElementById("providerHint");
 const byokStatus = document.getElementById("byokStatus");
 
-chrome.storage.local.get("byok").then(({ byok }) => {
-  if (byok) {
-    baseUrl.value = byok.baseUrl || "";
-    model.value = byok.model || "";
-    apiKey.value = byok.apiKey || "";
+const PRESETS = {
+  openrouter: { url: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini",
+    hint: "Get a key at openrouter.ai/keys. One key, many models." },
+  gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.0-flash",
+    hint: "Get a key at aistudio.google.com/api-keys. Free tier may train on your data." },
+  openai: { url: "https://api.openai.com/v1", model: "gpt-4o-mini",
+    hint: "Get a key at platform.openai.com/api-keys." },
+  groq: { url: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile",
+    hint: "Get a key at console.groq.com/keys. Fast and free." },
+  local: { url: "http://localhost:11434/v1", model: "llama3.1",
+    hint: "Run Ollama locally. Key can be anything (e.g. 'ollama'). Fully private." },
+  custom: { url: "", model: "", hint: "Enter your own OpenAI-compatible base URL and model below." },
+};
+
+function applyPreset(name) {
+  const p = PRESETS[name] || PRESETS.custom;
+  providerHint.textContent = p.hint;
+  if (name !== "custom") { baseUrl.value = p.url; model.value = p.model; }
+}
+
+// Reverse-lookup which provider a stored base URL belongs to.
+function detectProvider(url) {
+  for (const [name, p] of Object.entries(PRESETS)) {
+    if (p.url && url && url.trim().replace(/\/+$/, "") === p.url) return name;
   }
+  return url ? "custom" : "openrouter";
+}
+
+provider.addEventListener("change", () => applyPreset(provider.value));
+
+chrome.storage.local.get("byok").then(({ byok }) => {
+  byok = byok || {};
+  baseUrl.value = byok.baseUrl || "";
+  model.value = byok.model || "";
+  apiKey.value = byok.apiKey || "";
+  const detected = detectProvider(byok.baseUrl);
+  provider.value = detected;
+  if (!byok.baseUrl) applyPreset(detected); // first-time: prefill defaults
+  else providerHint.textContent = (PRESETS[detected] || PRESETS.custom).hint;
 });
 
 document.getElementById("saveByok").addEventListener("click", async () => {

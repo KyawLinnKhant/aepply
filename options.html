@@ -42,19 +42,29 @@
      When you run a deep review, the job description and your résumé
      <b>(with contact details removed)</b> are sent to the provider you choose.
      Free tiers may use that data for training — pick a paid tier or a local model for full privacy.</div>
-  <label for="baseUrl">Base URL</label>
-  <textarea id="baseUrl" rows="1" placeholder="https://openrouter.ai/api/v1"></textarea>
-  <label for="model">Model</label>
-  <textarea id="model" rows="1" placeholder="openai/gpt-4o-mini"></textarea>
+  <label for="provider">Provider</label>
+  <select id="provider" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font-size:14px;">
+    <option value="openrouter">OpenRouter</option>
+    <option value="gemini">Google Gemini</option>
+    <option value="openai">OpenAI</option>
+    <option value="groq">Groq</option>
+    <option value="local">Local (Ollama / LM Studio)</option>
+    <option value="custom">Custom…</option>
+  </select>
   <label for="apiKey">API key</label>
-  <textarea id="apiKey" rows="1" placeholder="sk-..."></textarea>
+  <textarea id="apiKey" rows="1" placeholder="paste your key (e.g. sk-or-v1-…)"></textarea>
+  <p id="providerHint" style="font-size:12px;color:#5f6368;margin-top:4px;"></p>
+  <details>
+    <summary>Advanced: base URL &amp; model</summary>
+    <label for="baseUrl">Base URL</label>
+    <textarea id="baseUrl" rows="1"></textarea>
+    <label for="model">Model</label>
+    <textarea id="model" rows="1"></textarea>
+  </details>
   <div>
     <button id="saveByok">Save AI settings</button>
     <span class="status" id="byokStatus"></span>
   </div>
-  <p style="font-size:12px;color:#5f6368;">Examples — OpenRouter: <code>https://openrouter.ai/api/v1</code> + <code>openai/gpt-4o-mini</code>.
-     Gemini: <code>https://generativelanguage.googleapis.com/v1beta/openai</code> + <code>gemini-2.0-flash</code>.
-     Local (Ollama): <code>http://localhost:11434/v1</code> + <code>llama3.1</code>.</p>
 
   <details>
     <summary>Advanced: direct-jump companies</summary>
