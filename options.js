@@ -26,8 +26,8 @@ const providerHint = document.getElementById("providerHint");
 const byokStatus = document.getElementById("byokStatus");
 
 const PRESETS = {
-  openrouter: { url: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini",
-    hint: "Get a key at openrouter.ai/keys. One key, many models." },
+  openrouter: { url: "https://openrouter.ai/api/v1", model: "openrouter/auto",
+    hint: "Get a key at openrouter.ai/keys. Auto-picks a good model — or set your own in Advanced." },
   gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.0-flash",
     hint: "Get a key at aistudio.google.com/api-keys. Free tier may train on your data." },
   openai: { url: "https://api.openai.com/v1", model: "gpt-4o-mini",
@@ -67,12 +67,12 @@ chrome.storage.local.get("byok").then(({ byok }) => {
 });
 
 document.getElementById("saveByok").addEventListener("click", async () => {
+  const url = baseUrl.value.trim();
+  let mdl = model.value.trim();
+  // Model is optional on OpenRouter — fall back to its auto-router.
+  if (!mdl && /openrouter\.ai/i.test(url)) mdl = "openrouter/auto";
   await chrome.storage.local.set({
-    byok: {
-      baseUrl: baseUrl.value.trim(),
-      model: model.value.trim(),
-      apiKey: apiKey.value.trim(),
-    },
+    byok: { baseUrl: url, model: mdl, apiKey: apiKey.value.trim() },
   });
   flash(byokStatus, "Saved ✓");
 });
