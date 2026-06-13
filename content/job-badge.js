@@ -492,20 +492,21 @@
   }
 
   // ---- orchestration -------------------------------------------------------
-  // æ button: ALWAYS shown (we only run on job portals). Its RING encodes
-  // liveness (LinkedIn only): green = active, yellow = unverified/embedded,
-  // red = closed, grey = not validated (non-LinkedIn / still loading).
-  function render({ linkedin, applyType, verdict }) {
+  // æ button: ALWAYS shown. Its RING encodes liveness on ALL portals:
+  // green = active, yellow = unverified, red = closed, grey = still checking.
+  function render(ring) {
     const panel = ensurePanel();
     const keepCard = document.getElementById("aepply-score-card");
     panel.innerHTML = "";
-
-    let ring = "neutral";
-    if (linkedin && applyType === "easy" && verdict) ring = verdict.result;
-    else if (linkedin && applyType === "embedded") ring = "uncertain";
-
-    panel.appendChild(scoreButton(ring));
+    panel.appendChild(scoreButton(ring || "neutral"));
     if (keepCard) panel.appendChild(keepCard); // don't lose an open review
+  }
+
+  function runLiveness(controls) {
+    const payload = { status: 0, finalUrl: location.href, bodyText: document.body.innerText || "", applyControls: controls };
+    safeSend({ type: "AEPPLY_LIVENESS", payload }, (verdict) => {
+      if (verdict) render(verdict.result);
+    });
   }
 
   // Returns true once "settled" (nothing more to wait for), so polling can stop.
@@ -516,23 +517,19 @@
     const controls = collectApplyControls();
     const applyType = detectApplyType(controls);
 
-    if (linkedin && applyType === "easy") {
-      const payload = { status: 0, finalUrl: location.href, bodyText: document.body.innerText || "", applyControls: controls };
-      render({ linkedin, applyType: "easy", verdict: null }); // button now, pill on reply
-      safeSend({ type: "AEPPLY_LIVENESS", payload }, (verdict) => {
-        render({ linkedin, applyType: "easy", verdict });
-      });
-      return true;
-    }
-    if (linkedin && applyType === "embedded") {
-      render({ linkedin, applyType: "embedded", verdict: null });
-      return true;
+    if (linkedin) {
+      // Easy Apply is a LinkedIn concept. Embedded ("Apply on company site") =
+      // unverified, because the real status lives on the company's site.
+      if (applyType === "embedded") { render("uncertain"); return true; }
+      if (applyType === "easy") { render("neutral"); runLiveness(controls); return true; }
+      render("neutral"); // still hydrating — keep polling for the apply type
+      return false;
     }
 
-    // Non-LinkedIn portal, or LinkedIn still hydrating: show the button now.
-    // On LinkedIn keep polling so the pill/rim can appear once Apply loads.
-    render({ linkedin, applyType: "none", verdict: null });
-    return !linkedin;
+    // Every other portal: validate liveness on the actual posting.
+    render("neutral");
+    runLiveness(controls);
+    return true;
   }
 
   // Poll because LinkedIn (and other SPAs) hydrate content asynchronously —
