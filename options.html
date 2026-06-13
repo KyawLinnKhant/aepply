@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Career Jump — Settings</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+    h1 { font-size: 20px; }
+    p { color: #555; }
+    label { display: block; font-weight: 600; margin: 18px 0 6px; }
+    textarea { width: 100%; height: 240px; font-family: ui-monospace, monospace; font-size: 13px; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+    button { margin-top: 12px; padding: 8px 16px; font-size: 14px; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; cursor: pointer; }
+    .status { margin-left: 12px; color: #137333; font-weight: 600; }
+    code { background: #f1f1f1; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Career Jump — your companies</h1>
+  <p>Add companies you target so the extension jumps <em>directly</em> to their career portal instead of using search.
+     Use <code>{q}</code> where the job title goes. Keys are the company name (lowercased, no spaces).</p>
+  <label for="json">Companies JSON</label>
+  <textarea id="json" spellcheck="false"></textarea>
+  <div>
+    <button id="save">Save</button>
+    <span class="status" id="status"></span>
+  </div>
+  <p style="margin-top:24px;font-size:13px;">Example:</p>
+  <pre><code>{
+  "dyson": { "name": "Dyson", "searchUrl": "https://careers.dyson.com/en-gb/job-search/?search={q}" }
+}</code></pre>
+  <script src="options.js"></script>
+</body>
+</html>

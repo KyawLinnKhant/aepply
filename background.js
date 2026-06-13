@@ -1,0 +1,61 @@
+// background.js — MV3 service worker. Wires the context menu to the resolver.
+import { parseSelection, buildUrl } from "./resolver.js";
+
+const MENU_ID = "career-jump-find";
+
+// Curated map: bundled default, overridable from the options page (chrome.storage).
+let curatedMap = {};
+
+async function loadCuratedMap() {
+  // 1) bundled defaults
+  try {
+    const res = await fetch(chrome.runtime.getURL("companies.json"));
+    const json = await res.json();
+    delete json._comment;
+    curatedMap = json;
+  } catch (e) {
+    curatedMap = {};
+  }
+  // 2) user overrides/additions from options page
+  const { userCompanies } = await chrome.storage.sync.get("userCompanies");
+  if (userCompanies && typeof userCompanies === "object") {
+    curatedMap = { ...curatedMap, ...userCompanies };
+  }
+}
+
+function createMenu() {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: MENU_ID,
+      title: 'Find this job: "%s"',
+      contexts: ["selection"]
+    });
+  });
+}
+
+// Create the menu FIRST, independent of the (async) config load, so a slow or
+// failed fetch can never stop the menu from appearing.
+chrome.runtime.onInstalled.addListener(() => {
+  createMenu();
+  loadCuratedMap();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  createMenu();
+  loadCuratedMap();
+});
+
+// Keep the map fresh if the user edits it in options.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "sync" && changes.userCompanies) loadCuratedMap();
+});
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== MENU_ID || !info.selectionText) return;
+  if (Object.keys(curatedMap).length === 0) await loadCuratedMap();
+
+  const parsed = parseSelection(info.selectionText);
+  const url = buildUrl(parsed, curatedMap, info.selectionText);
+
+  chrome.tabs.create({ url, index: tab ? tab.index + 1 : undefined });
+});

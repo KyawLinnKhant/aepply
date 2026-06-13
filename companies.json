@@ -1,0 +1,16 @@
+{
+  "_comment": "Curated company -> exact ATS search URL. {q} is replaced with the URL-encoded job title. Keys are normalized (lowercase, no spaces/punctuation). Add your target companies here for a direct jump; everything else falls back to smart search. VERIFY each tenant URL by visiting it once.",
+
+  "dyson": {
+    "name": "Dyson",
+    "searchUrl": "https://careers.dyson.com/en-gb/job-search/?search={q}"
+  },
+  "stripe": {
+    "name": "Stripe",
+    "searchUrl": "https://stripe.com/jobs/search?q={q}"
+  },
+  "shopify": {
+    "name": "Shopify",
+    "searchUrl": "https://www.shopify.com/careers/search?keywords={q}"
+  }
+}

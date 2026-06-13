@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Æpply — Apply & Evaluate",
+  "version": "0.1.0",
+  "description": "Apply direct, not just Easy Apply: jump from a job posting to the company's own career portal, and evaluate your fit — all privately, on your machine.",
+  "permissions": ["contextMenus", "storage"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "options.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

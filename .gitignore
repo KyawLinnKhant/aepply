@@ -1,0 +1,16 @@
+# Build artifacts
+career-jump.zip
+*.zip
+
+# Dependencies (none yet, but future-proof)
+node_modules/
+
+# OS / editor cruft
+.DS_Store
+*.log
+.vscode/
+.idea/
+
+# Local secrets — never commit API keys or personal data
+*.local
+secrets.json
