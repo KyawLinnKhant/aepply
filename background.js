@@ -5,6 +5,19 @@ import { classifyLiveness } from "./lib/liveness.js";
 import { scoreResume, fitVerdict } from "./lib/grader.js";
 import { stripPII } from "./lib/pii.js";
 import { deepReview } from "./lib/llm.js";
+import { decryptSecret } from "./lib/crypto.js";
+
+// Resolve the usable API key: plaintext if unencrypted, else the in-memory
+// (storage.session, never written to disk) decrypted copy. null = locked.
+async function resolveApiKey(byok) {
+  if (!byok) return null;
+  if (byok.apiKey) return byok.apiKey;          // unencrypted
+  if (byok.enc) {
+    const { aiKey } = await chrome.storage.session.get("aiKey");
+    return aiKey || null;                        // null → needs unlock
+  }
+  return null;
+}
 
 const MENU_ID = "career-jump-find";
 
@@ -98,9 +111,30 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "AEPPLY_HAS_AI") {
     // Tell the content script ONLY whether AI is configured — never the key.
     chrome.storage.local.get("byok").then(({ byok }) => {
-      sendResponse({ hasAI: !!(byok && byok.apiKey && byok.baseUrl) });
+      sendResponse({ hasAI: !!(byok && byok.baseUrl && (byok.apiKey || byok.enc)) });
     });
     return true; // async
+  }
+
+  if (msg.type === "AEPPLY_UNLOCK") {
+    // Decrypt the key with the user's passphrase and cache it in memory-only
+    // session storage (never written to disk). Passphrase is not stored.
+    chrome.storage.local.get("byok").then(async ({ byok }) => {
+      if (!byok || !byok.enc) return sendResponse({ ok: true }); // nothing to unlock
+      try {
+        const key = await decryptSecret(byok.enc, msg.passphrase || "");
+        await chrome.storage.session.set({ aiKey: key });
+        sendResponse({ ok: true });
+      } catch (e) {
+        sendResponse({ error: "bad-passphrase" });
+      }
+    });
+    return true; // async
+  }
+
+  if (msg.type === "AEPPLY_LOCK") {
+    chrome.storage.session.remove("aiKey").then(() => sendResponse({ ok: true }));
+    return true;
   }
 
   if (msg.type === "AEPPLY_FIND_JOB") {
@@ -120,9 +154,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     // from the résumé before it ever leaves the machine.
     chrome.storage.local.get(["masterCv", "byok"]).then(async ({ masterCv, byok }) => {
       if (!masterCv || !masterCv.trim()) return sendResponse({ error: "no-resume" });
-      if (!byok || !byok.baseUrl || !byok.apiKey || !byok.model) return sendResponse({ error: "no-byok" });
+      if (!byok || !byok.baseUrl) return sendResponse({ error: "no-byok" });
+      const apiKey = await resolveApiKey(byok);
+      if (byok.enc && !apiKey) return sendResponse({ error: "locked" }); // needs passphrase
+      if (!apiKey) return sendResponse({ error: "no-byok" });
       const safeCv = stripPII(masterCv);
-      const out = await deepReview(byok, msg.jdText || "", safeCv);
+      const out = await deepReview({ baseUrl: byok.baseUrl, model: byok.model, apiKey }, msg.jdText || "", safeCv);
       sendResponse(out);
     });
     return true; // async

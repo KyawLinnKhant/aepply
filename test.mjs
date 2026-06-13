@@ -2,6 +2,7 @@ import { parseSelection, buildUrl } from "./resolver.js";
 import { classifyLiveness } from "./lib/liveness.js";
 import { scoreResume, extractSkills, fitVerdict } from "./lib/grader.js";
 import { stripPII } from "./lib/pii.js";
+import { encryptSecret, decryptSecret } from "./lib/crypto.js";
 import { readFileSync } from "node:fs";
 
 const map = JSON.parse(readFileSync("./companies.json", "utf8"));
@@ -100,6 +101,14 @@ const pii = stripPII("Jane Doe jane@mail.com +1 (415) 555-1234 github.com/jane h
 check("pii: email removed", pii.includes("jane@mail.com"), false);
 check("pii: phone removed", pii.includes("555-1234"), false);
 check("pii: skills preserved", pii.includes("Python expert"), true);
+
+// --- key encryption ---
+const blob = await encryptSecret("sk-or-v1-secret-123", "hunter2");
+check("crypto: stored blob hides the key", JSON.stringify(blob).includes("secret-123"), false);
+check("crypto: correct passphrase decrypts", await decryptSecret(blob, "hunter2"), "sk-or-v1-secret-123");
+let threw = false;
+try { await decryptSecret(blob, "wrongpass"); } catch { threw = true; }
+check("crypto: wrong passphrase fails", threw, true);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -54,6 +54,10 @@
   <label for="apiKey">API key</label>
   <textarea id="apiKey" rows="1" placeholder="paste your key (e.g. sk-or-v1-…)"></textarea>
   <p id="providerHint" style="font-size:12px;color:#5f6368;margin-top:4px;"></p>
+  <label for="passphrase">Encrypt key with a passphrase <span style="font-weight:400;color:#5f6368">(optional, recommended)</span></label>
+  <input id="passphrase" type="password" autocomplete="new-password" placeholder="leave blank to store the key unencrypted"
+         style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font-size:14px;box-sizing:border-box;" />
+  <p style="font-size:12px;color:#5f6368;margin-top:4px;">🔐 With a passphrase, your key is AES-256 encrypted on disk. The passphrase is never saved — you'll enter it once per browser session to unlock. If you forget it, just re-enter your key.</p>
   <details>
     <summary>Advanced: base URL &amp; model</summary>
     <label for="baseUrl">Base URL</label>
@@ -82,6 +86,6 @@
 }</code></pre>
   </details>
 
-  <script src="options.js"></script>
+  <script type="module" src="options.js"></script>
 </body>
 </html>

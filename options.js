@@ -1,3 +1,5 @@
+import { encryptSecret } from "./lib/crypto.js";
+
 function flash(el, msg, ok = true) {
   el.textContent = msg;
   el.style.color = ok ? "#137333" : "#c5221f";
@@ -55,26 +57,44 @@ function detectProvider(url) {
 
 provider.addEventListener("change", () => applyPreset(provider.value));
 
+let currentByok = {};
 chrome.storage.local.get("byok").then(({ byok }) => {
-  byok = byok || {};
-  baseUrl.value = byok.baseUrl || "";
-  model.value = byok.model || "";
-  apiKey.value = byok.apiKey || "";
-  const detected = detectProvider(byok.baseUrl);
+  currentByok = byok || {};
+  baseUrl.value = currentByok.baseUrl || "";
+  model.value = currentByok.model || "";
+  apiKey.value = currentByok.apiKey || ""; // empty when encrypted
+  if (currentByok.apiKey || currentByok.enc) apiKey.placeholder = "key saved — leave blank to keep it";
+  const detected = detectProvider(currentByok.baseUrl);
   provider.value = detected;
-  if (!byok.baseUrl) applyPreset(detected); // first-time: prefill defaults
+  if (!currentByok.baseUrl) applyPreset(detected); // first-time: prefill defaults
   else providerHint.textContent = (PRESETS[detected] || PRESETS.custom).hint;
 });
+
+const passphrase = document.getElementById("passphrase");
 
 document.getElementById("saveByok").addEventListener("click", async () => {
   const url = baseUrl.value.trim();
   let mdl = model.value.trim();
-  // Model is optional on OpenRouter — fall back to its auto-router.
   if (!mdl && /openrouter\.ai/i.test(url)) mdl = "openrouter/auto";
-  await chrome.storage.local.set({
-    byok: { baseUrl: url, model: mdl, apiKey: apiKey.value.trim() },
-  });
-  flash(byokStatus, "Saved ✓");
+  const key = apiKey.value.trim();
+  const pass = passphrase.value;
+
+  const byok = { baseUrl: url, model: mdl };
+  if (key && pass) {
+    byok.enc = await encryptSecret(key, pass); // encrypted; plaintext NOT stored
+  } else if (key) {
+    byok.apiKey = key; // no passphrase → stored unencrypted
+  } else if (currentByok.enc) {
+    byok.enc = currentByok.enc; // field left blank → keep existing encrypted key
+  } else if (currentByok.apiKey) {
+    byok.apiKey = currentByok.apiKey; // keep existing plaintext key
+  }
+
+  await chrome.storage.local.set({ byok });
+  currentByok = byok;
+  await chrome.storage.session.remove("aiKey"); // clear any old unlocked copy
+  passphrase.value = "";
+  flash(byokStatus, key && pass ? "Saved & encrypted 🔐" : "Saved ✓");
 });
 
 // ---- companies (synced, not sensitive) ----

@@ -339,10 +339,40 @@
     });
   }
 
+  // Passphrase prompt when the encrypted key is locked (once per browser session).
+  function renderUnlock(card) {
+    const div = document.createElement("div");
+    div.id = "aepply-deep-out";
+    div.style.cssText = "margin-top:10px;padding-top:10px;border-top:1px solid #eee";
+    div.innerHTML = `<b>🔐 Unlock your AI key</b><br><span style="color:#5f6368">Enter your passphrase (once per browser session).</span>`;
+    const inp = document.createElement("input");
+    inp.type = "password"; inp.placeholder = "passphrase";
+    inp.style.cssText = "width:100%;margin-top:8px;padding:7px;border:1px solid #ccc;border-radius:6px;box-sizing:border-box";
+    const btn = document.createElement("button");
+    btn.textContent = "Unlock & review";
+    btn.style.cssText = "margin-top:8px;width:100%;padding:8px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer";
+    const err = document.createElement("div");
+    err.style.cssText = "color:#c5221f;margin-top:6px;font-size:12px";
+    const submit = () => {
+      btn.disabled = true; btn.textContent = "Unlocking…";
+      safeSend({ type: "AEPPLY_UNLOCK", passphrase: inp.value }, (r) => {
+        btn.disabled = false; btn.textContent = "Unlock & review";
+        if (r && r.ok) { const b = document.getElementById("aepply-score-btn"); if (b) runDeep(b); }
+        else err.textContent = "Wrong passphrase. Try again.";
+      });
+    };
+    btn.addEventListener("click", submit);
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+    div.append(inp, btn, err);
+    card.appendChild(div);
+    inp.focus();
+  }
+
   function renderDeep(res) {
     const card = ensureCard();
     const old = document.getElementById("aepply-deep-out");
     if (old) old.remove();
+    if (res && res.error === "locked") { renderUnlock(card); return; }
     const div = document.createElement("div");
     div.id = "aepply-deep-out";
     div.style.cssText = "margin-top:10px;padding-top:10px;border-top:1px solid #eee";
