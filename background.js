@@ -1,5 +1,7 @@
-// background.js — MV3 service worker. Wires the context menu to the resolver.
+// background.js — MV3 service worker. Wires the context menu to the resolver,
+// and answers liveness checks from the content script.
 import { parseSelection, buildUrl } from "./resolver.js";
+import { classifyLiveness } from "./lib/liveness.js";
 
 const MENU_ID = "career-jump-find";
 
@@ -58,4 +60,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const url = buildUrl(parsed, curatedMap, info.selectionText);
 
   chrome.tabs.create({ url, index: tab ? tab.index + 1 : undefined });
+});
+
+// Content script asks "is this posting live?" — we run the ported career-ops
+// classifier and reply. Pure logic, instant, no network, no LLM.
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg && msg.type === "AEPPLY_LIVENESS") {
+    sendResponse(classifyLiveness(msg.payload || {}));
+  }
+  // synchronous response; no need to return true
 });

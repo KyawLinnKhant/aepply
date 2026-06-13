@@ -1,4 +1,5 @@
 import { parseSelection, buildUrl } from "./resolver.js";
+import { classifyLiveness } from "./lib/liveness.js";
 import { readFileSync } from "node:fs";
 
 const map = JSON.parse(readFileSync("./companies.json", "utf8"));
@@ -46,6 +47,21 @@ const decoded = decodeURIComponent(u);
 check("messy selection strips parentheticals", decoded.includes("Home Team Science"), false);
 check("messy selection has no quotes", decoded.includes('"'), false);
 check("messy selection has no slashes", decoded.includes("/Lead") || decoded.includes("/ Lead"), false);
+
+// --- liveness (ported from career-ops) ---
+const longBody = "x".repeat(400);
+check("expired: HTTP 410",
+  classifyLiveness({ status: 410, bodyText: longBody }).result, "expired");
+check("expired: 'no longer accepting applications'",
+  classifyLiveness({ bodyText: "We are no longer accepting applications. " + longBody }).result, "expired");
+check("expired: error=true redirect url",
+  classifyLiveness({ finalUrl: "https://co.com/jobs?error=true", bodyText: longBody }).result, "expired");
+check("active: visible Apply control",
+  classifyLiveness({ bodyText: longBody, applyControls: ["Easy Apply", "Save"] }).result, "active");
+check("expired: thin nav/footer-only page",
+  classifyLiveness({ bodyText: "Home About Contact" }).result, "expired");
+check("uncertain: content but no apply control",
+  classifyLiveness({ bodyText: "Great role doing great things. " + longBody }).result, "uncertain");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
