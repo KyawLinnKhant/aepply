@@ -107,41 +107,45 @@
     return el;
   }
 
+  // Compact "æ" icon button. Clicking it runs the review.
   function scoreButton() {
     const btn = document.createElement("button");
-    btn.textContent = "æ  Score fit";
+    btn.id = "aepply-score-btn";
+    btn.textContent = "æ";
+    btn.title = "Review my résumé against this job";
     btn.style.cssText = [
-      "background:#2563eb", "color:#fff", "border:0", "padding:8px 12px",
-      "border-radius:999px", "box-shadow:0 2px 8px rgba(0,0,0,.18)", "cursor:pointer",
-      "font:600 13px/1.4 system-ui,sans-serif",
+      "background:#2563eb", "color:#fff", "border:0", "width:38px", "height:38px",
+      "border-radius:50%", "box-shadow:0 2px 8px rgba(0,0,0,.22)", "cursor:pointer",
+      "font:700 20px/1 system-ui,sans-serif", "display:flex", "align-items:center",
+      "justify-content:center", "padding:0",
     ].join(";");
     btn.addEventListener("click", onScoreClick);
     return btn;
   }
 
-  function card(html) {
+  function card() {
     const c = document.createElement("div");
+    c.id = "aepply-score-card";
     c.style.cssText = [
       "background:#fff", "color:#1a1a1a", "border:1px solid #e0e0e0",
-      "padding:10px 12px", "border-radius:12px", "box-shadow:0 4px 14px rgba(0,0,0,.18)",
-      "max-width:260px", "font:500 12px/1.5 system-ui,sans-serif", "text-align:left",
+      "padding:14px 16px", "border-radius:14px", "box-shadow:0 6px 20px rgba(0,0,0,.20)",
+      "width:300px", "max-height:70vh", "overflow:auto",
+      "font:500 13px/1.55 system-ui,sans-serif", "text-align:left", "position:relative",
     ].join(";");
-    c.innerHTML = html;
     return c;
   }
 
   function onScoreClick(e) {
     const btn = e.currentTarget;
-    btn.textContent = "æ  Scoring…";
+    btn.textContent = "…";
     btn.disabled = true;
     btn.style.opacity = "0.7";
     const started = Date.now();
 
     safeSend({ type: "AEPPLY_SCORE", jdText: getJdText() }, (res) => {
-      // keep "Scoring…" visible briefly so it reads as work happening
       const wait = Math.max(0, 900 - (Date.now() - started));
       setTimeout(() => {
-        btn.textContent = "æ  Score fit";
+        btn.textContent = "æ";
         btn.disabled = false;
         btn.style.opacity = "1";
         renderScore(res);
@@ -149,33 +153,53 @@
     });
   }
 
+  // A labelled list of skill chips.
+  function skillBlock(title, items, color) {
+    if (!items || !items.length) return "";
+    const chips = items.map((s) =>
+      `<span style="display:inline-block;background:${color}1a;color:${color};` +
+      `border-radius:6px;padding:1px 7px;margin:2px 3px 2px 0;font-size:12px">${escapeHtml(s)}</span>`
+    ).join("");
+    return `<div style="margin-top:10px"><div style="font-weight:700;color:${color}">${title}</div>` +
+           `<div style="margin-top:4px">${chips}</div></div>`;
+  }
+
   function renderScore(res) {
     const panel = ensurePanel();
     const old = document.getElementById("aepply-score-card");
     if (old) old.remove();
 
-    let c;
+    const c = card();
+
     if (!res || res.error === "no-resume") {
-      c = card(
-        `<b>Add your résumé first.</b><br>Open settings to paste it (stored only on your device).<br>` +
-        `<a id="aepply-open-opts" href="#" style="color:#2563eb">Open settings →</a>`
-      );
-    } else if (res.score === null) {
-      c = card(`Couldn't read enough of the job description to score.`);
+      c.innerHTML =
+        `<b>Add your résumé first</b><br><span style="color:#5f6368">` +
+        `Paste it in settings — stored only on your device.</span><br>` +
+        `<a id="aepply-open-opts" href="#" style="color:#2563eb;font-weight:600">Open settings →</a>`;
+    } else if (!res.verdict || res.score === null) {
+      const rec = res.verdict ? res.verdict.recommendation : "Open the full job description, then score again.";
+      c.innerHTML = `<b>Couldn't read the job</b><br><span style="color:#5f6368">${escapeHtml(rec)}</span>`;
     } else {
       const color = res.score >= 70 ? "#137333" : res.score >= 45 ? "#b06000" : "#c5221f";
-      const missing = (res.missing || []).slice(0, 6);
-      c = card(
-        `<div style="font:700 18px/1.2 system-ui"><span style="color:${color}">${res.score}%</span> fit ` +
-        `<span style="color:#5f6368;font:500 11px/1 system-ui">(${res.matched.length}/${res.jdCount} skills)</span></div>` +
+      const matched = res.matched || [], missing = res.missing || [];
+      c.innerHTML =
+        `<button id="aepply-card-x" title="close" style="position:absolute;top:8px;right:10px;` +
+        `border:0;background:none;font-size:16px;color:#9aa0a6;cursor:pointer">×</button>` +
+        `<div style="font:800 26px/1 system-ui;color:${color}">${res.score}%</div>` +
+        `<div style="font-weight:700;margin-top:2px">${escapeHtml(res.verdict.label)} ` +
+        `<span style="color:#5f6368;font-weight:500">· ${matched.length}/${res.jdCount} skills</span></div>` +
+        skillBlock(`✓ You have (${matched.length})`, matched.slice(0, 18), "#137333") +
         (missing.length
-          ? `<div style="margin-top:6px;color:#5f6368">Missing: ${missing.map(escapeHtml).join(", ")}</div>`
-          : `<div style="margin-top:6px;color:#137333">You hit every skill in the JD 🎯</div>`)
-      );
+          ? skillBlock(`✗ Gaps to address (${missing.length})`, missing.slice(0, 18), "#c5221f")
+          : `<div style="margin-top:10px;color:#137333;font-weight:600">🎯 You cover every skill in this job.</div>`) +
+        `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #eee;color:#3c4043">` +
+        `<b>💡 Recommendation</b><br>${escapeHtml(res.verdict.recommendation)}</div>`;
     }
-    c.id = "aepply-score-card";
+
     panel.appendChild(c);
 
+    const x = document.getElementById("aepply-card-x");
+    if (x) x.addEventListener("click", () => c.remove());
     const link = document.getElementById("aepply-open-opts");
     if (link) link.addEventListener("click", (ev) => {
       ev.preventDefault();

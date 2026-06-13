@@ -2,7 +2,7 @@
 // and answers liveness checks from the content script.
 import { parseSelection, buildUrl } from "./resolver.js";
 import { classifyLiveness } from "./lib/liveness.js";
-import { scoreResume } from "./lib/grader.js";
+import { scoreResume, fitVerdict } from "./lib/grader.js";
 
 const MENU_ID = "career-jump-find";
 
@@ -80,7 +80,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (!masterCv || !masterCv.trim()) {
         sendResponse({ error: "no-resume" });
       } else {
-        sendResponse(scoreResume(msg.jdText || "", masterCv));
+        const result = scoreResume(msg.jdText || "", masterCv);
+        sendResponse({ ...result, verdict: fitVerdict(result.score) });
       }
     });
     return true; // async response

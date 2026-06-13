@@ -1,6 +1,6 @@
 import { parseSelection, buildUrl } from "./resolver.js";
 import { classifyLiveness } from "./lib/liveness.js";
-import { scoreResume, extractSkills } from "./lib/grader.js";
+import { scoreResume, extractSkills, fitVerdict } from "./lib/grader.js";
 import { readFileSync } from "node:fs";
 
 const map = JSON.parse(readFileSync("./companies.json", "utf8"));
@@ -79,6 +79,13 @@ check("score: python is matched", s.matched.includes("python"), true);
 
 check("score: empty JD → null score",
   scoreResume("", "python developer").score, null);
+
+// --- fit verdict ---
+check("verdict: 80 → strong", fitVerdict(80).band, "strong");
+check("verdict: 55 → moderate", fitVerdict(55).band, "moderate");
+check("verdict: 20 → weak", fitVerdict(20).band, "weak");
+check("verdict: null → unknown", fitVerdict(null).band, "unknown");
+check("verdict has a recommendation", typeof fitVerdict(80).recommendation === "string" && fitVerdict(80).recommendation.length > 0, true);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
