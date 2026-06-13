@@ -7,6 +7,7 @@
 
 (() => {
   const PANEL_ID = "aepply-panel";
+  const TERMS_VERSION = 1; // must match terms.js / background.js
   let lastUrl = "";
 
   // After a dev-mode extension reload, this content script is orphaned: its
@@ -193,12 +194,47 @@
       return;
     }
     const btn = e.currentTarget;
+    // Gate on Terms acceptance before the first action.
+    chrome.storage.local.get("termsAccepted").then(({ termsAccepted }) => {
+      if (termsAccepted !== TERMS_VERSION) renderTerms(btn);
+      else proceedScore(btn);
+    });
+  }
+
+  function proceedScore(btn) {
     // Ask the background (which holds the key) whether AI is configured — the
     // key itself never enters this content script's context.
     safeSend({ type: "AEPPLY_HAS_AI" }, (res) => {
       if (res && res.hasAI) aiReview(btn);
       else basicScore(btn);
     });
+  }
+
+  // First-use Terms gate, shown in the card.
+  function renderTerms(btn) {
+    const c = ensureCard();
+    if (document.getElementById("aepply-terms")) return;
+    const box = document.createElement("div");
+    box.id = "aepply-terms";
+    box.style.cssText = "font-size:12px;color:#3c4043;line-height:1.5";
+    box.innerHTML =
+      `<b>Before you use æpply</b><br>` +
+      `æpply gives <b>guidance, not guarantees</b> — fit scores, live/closed status, and AI reviews can be wrong, so always verify a job and your application yourself. ` +
+      `æpply is not affiliated with LinkedIn or any AI provider. AI review sends the job text and your résumé (contact details removed) to the provider you choose, under their terms. ` +
+      `Your data stays on your device; we run no servers and accept no liability for outcomes. ` +
+      `<a id="aepply-terms-full" href="#" style="color:#2563eb;font-weight:600">Read full terms →</a>`;
+    const agree = document.createElement("button");
+    agree.textContent = "I agree & continue";
+    agree.style.cssText = "margin-top:10px;width:100%;padding:8px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;font:600 13px system-ui";
+    agree.addEventListener("click", () => {
+      chrome.storage.local.set({ termsAccepted: TERMS_VERSION });
+      box.remove();
+      proceedScore(btn);
+    });
+    box.appendChild(agree);
+    c.appendChild(box);
+    const full = document.getElementById("aepply-terms-full");
+    if (full) full.addEventListener("click", (ev) => { ev.preventDefault(); safeSend({ type: "AEPPLY_OPEN_TERMS" }); });
   }
 
   function basicScore(btn) {

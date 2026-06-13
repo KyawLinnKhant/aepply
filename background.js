@@ -53,9 +53,13 @@ function createMenu() {
 
 // Create the menu FIRST, independent of the (async) config load, so a slow or
 // failed fetch can never stop the menu from appearing.
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
   createMenu();
   loadCuratedMap();
+  // Show the Terms on first install.
+  if (details.reason === "install") {
+    chrome.tabs.create({ url: chrome.runtime.getURL("terms.html") });
+  }
 });
 
 chrome.runtime.onStartup.addListener(() => {
@@ -104,6 +108,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   if (msg.type === "AEPPLY_OPEN_OPTIONS") {
     chrome.runtime.openOptionsPage();
+    sendResponse({ ok: true });
+    return;
+  }
+
+  if (msg.type === "AEPPLY_OPEN_TERMS") {
+    chrome.tabs.create({ url: chrome.runtime.getURL("terms.html") });
     sendResponse({ ok: true });
     return;
   }
