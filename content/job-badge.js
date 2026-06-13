@@ -210,37 +210,49 @@
   const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (m) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
 
+  // ---- page rim (liveness, LinkedIn only) ---------------------------------
+  // Full-viewport colored frame: green = active, yellow = unverified/uncertain,
+  // red = closed. pointer-events:none so it never blocks the page.
+  const RIM_ID = "aepply-rim";
+  const RIM_COLOR = { active: "#1e8e3e", uncertain: "#f9ab00", expired: "#d93025" };
+  function setRim(result) {
+    let rim = document.getElementById(RIM_ID);
+    if (!rim) {
+      rim = document.createElement("div");
+      rim.id = RIM_ID;
+      rim.style.cssText = [
+        "position:fixed", "inset:0", "pointer-events:none", "z-index:2147483646",
+        "border:5px solid", "box-sizing:border-box", "transition:border-color .2s",
+      ].join(";");
+      document.documentElement.appendChild(rim);
+    }
+    rim.style.borderColor = RIM_COLOR[result] || RIM_COLOR.uncertain;
+  }
+  function clearRim() {
+    const r = document.getElementById(RIM_ID);
+    if (r) r.remove();
+  }
+
   // ---- orchestration -------------------------------------------------------
-  // Liveness pill: LinkedIn only (Easy Apply = validate; embedded = unverified).
-  // Score button: every portal where we detect a job posting.
-  function render({ linkedin, applyType, verdict, isJobPage }) {
+  // æ button: ALWAYS shown (we only run on job portals). Liveness pill + rim:
+  // LinkedIn only (Easy Apply = validate; embedded = unverified).
+  function render({ linkedin, applyType, verdict }) {
     const panel = ensurePanel();
+    const keepCard = document.getElementById("aepply-score-card");
     panel.innerHTML = "";
-    let shown = false;
 
     if (linkedin && applyType === "easy" && verdict) {
       panel.appendChild(pillEl(verdict.result, verdict.reason));
-      shown = true;
+      setRim(verdict.result);
     } else if (linkedin && applyType === "embedded") {
       panel.appendChild(pillEl("uncertain", "Apply on company site — not validated"));
-      shown = true;
+      setRim("uncertain");
+    } else {
+      clearRim(); // non-LinkedIn, or LinkedIn still loading → no rim
     }
 
-    if (isJobPage) {
-      panel.appendChild(scoreButton());
-      shown = true;
-    }
-    if (!shown) panel.remove();
-  }
-
-  function looksLikeJobPage(linkedin, applyType, jdLen) {
-    if (applyType !== "none") return true;
-    if (jdLen > 600) return true;
-    if (linkedin) {
-      return /\/jobs\/(view|search|collections)/.test(location.pathname) ||
-             /currentjobid=/i.test(location.search);
-    }
-    return false;
+    panel.appendChild(scoreButton()); // always findable
+    if (keepCard) panel.appendChild(keepCard); // don't lose an open review
   }
 
   // Returns true once "settled" (nothing more to wait for), so polling can stop.
@@ -249,30 +261,23 @@
     const linkedin = isLinkedIn();
     const controls = collectApplyControls();
     const applyType = detectApplyType(controls);
-    const isJobPage = looksLikeJobPage(linkedin, applyType, getJdText().length);
-
-    if (!isJobPage) {
-      const p = document.getElementById(PANEL_ID);
-      if (p) p.remove();
-      return false; // keep polling a bit in case content is still loading
-    }
 
     if (linkedin && applyType === "easy") {
       const payload = { status: 0, finalUrl: location.href, bodyText: document.body.innerText || "", applyControls: controls };
+      render({ linkedin, applyType: "easy", verdict: null }); // button now, pill on reply
       safeSend({ type: "AEPPLY_LIVENESS", payload }, (verdict) => {
-        render({ linkedin, applyType, verdict, isJobPage: true });
+        render({ linkedin, applyType: "easy", verdict });
       });
-      return true; // got the pill — settled
+      return true;
     }
     if (linkedin && applyType === "embedded") {
-      render({ linkedin, applyType, verdict: null, isJobPage: true });
+      render({ linkedin, applyType: "embedded", verdict: null });
       return true;
     }
 
-    // Job page, but apply type not resolved yet (LinkedIn still loading) or a
-    // non-LinkedIn portal. Show the Score button now; on LinkedIn keep polling
-    // so the live/unverified pill can still appear once the button loads.
-    render({ linkedin, applyType: "none", verdict: null, isJobPage: true });
+    // Non-LinkedIn portal, or LinkedIn still hydrating: show the button now.
+    // On LinkedIn keep polling so the pill/rim can appear once Apply loads.
+    render({ linkedin, applyType: "none", verdict: null });
     return !linkedin;
   }
 
@@ -296,6 +301,7 @@
       lastUrl = location.href;
       const p = document.getElementById(PANEL_ID);
       if (p) p.remove();
+      clearRim();
       startPolling();
     }
   }, 1000);
