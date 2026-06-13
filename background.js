@@ -3,6 +3,8 @@
 import { parseSelection, buildUrl } from "./resolver.js";
 import { classifyLiveness } from "./lib/liveness.js";
 import { scoreResume, fitVerdict } from "./lib/grader.js";
+import { stripPII } from "./lib/pii.js";
+import { deepReview } from "./lib/llm.js";
 
 const MENU_ID = "career-jump-find";
 
@@ -91,5 +93,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });
     return;
+  }
+
+  if (msg.type === "AEPPLY_DEEP_REVIEW") {
+    // Optional BYOK AI review. Résumé + key live in LOCAL storage. We strip PII
+    // from the résumé before it ever leaves the machine.
+    chrome.storage.local.get(["masterCv", "byok"]).then(async ({ masterCv, byok }) => {
+      if (!masterCv || !masterCv.trim()) return sendResponse({ error: "no-resume" });
+      if (!byok || !byok.baseUrl || !byok.apiKey || !byok.model) return sendResponse({ error: "no-byok" });
+      const safeCv = stripPII(masterCv);
+      const out = await deepReview(byok, msg.jdText || "", safeCv);
+      sendResponse(out);
+    });
+    return true; // async
   }
 });

@@ -17,6 +17,31 @@ document.getElementById("saveResume").addEventListener("click", async () => {
   flash(resumeStatus, "Saved ✓");
 });
 
+// ---- BYOK AI settings (stored LOCAL only — key never synced/sent to us) ----
+const baseUrl = document.getElementById("baseUrl");
+const model = document.getElementById("model");
+const apiKey = document.getElementById("apiKey");
+const byokStatus = document.getElementById("byokStatus");
+
+chrome.storage.local.get("byok").then(({ byok }) => {
+  if (byok) {
+    baseUrl.value = byok.baseUrl || "";
+    model.value = byok.model || "";
+    apiKey.value = byok.apiKey || "";
+  }
+});
+
+document.getElementById("saveByok").addEventListener("click", async () => {
+  await chrome.storage.local.set({
+    byok: {
+      baseUrl: baseUrl.value.trim(),
+      model: model.value.trim(),
+      apiKey: apiKey.value.trim(),
+    },
+  });
+  flash(byokStatus, "Saved ✓");
+});
+
 // ---- companies (synced, not sensitive) ----
 const json = document.getElementById("json");
 const companiesStatus = document.getElementById("companiesStatus");

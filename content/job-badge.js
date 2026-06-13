@@ -127,6 +127,12 @@
   }
 
   function onScoreClick(e) {
+    // Ctrl/⌘-click the æ bubble → open settings.
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      safeSend({ type: "AEPPLY_OPEN_OPTIONS" });
+      return;
+    }
     const btn = e.currentTarget;
     btn.textContent = "…";
     btn.disabled = true;
@@ -189,6 +195,9 @@
 
     panel.appendChild(c);
 
+    // Real score → offer the optional AI deep review.
+    if (res && res.verdict && res.score !== null) c.appendChild(deepReviewButton());
+
     const x = document.getElementById("aepply-card-x");
     if (x) x.addEventListener("click", () => c.remove());
     const link = document.getElementById("aepply-open-opts");
@@ -198,8 +207,84 @@
     });
   }
 
+  // ---- BYOK deep review ----------------------------------------------------
+  function deepReviewButton() {
+    const b = document.createElement("button");
+    b.id = "aepply-deep-btn";
+    b.textContent = "✨ Deep AI review";
+    b.style.cssText = [
+      "margin-top:12px", "width:100%", "background:#111827", "color:#fff", "border:0",
+      "padding:9px", "border-radius:8px", "cursor:pointer", "font:600 13px system-ui",
+    ].join(";");
+    b.addEventListener("click", onDeepClick);
+    return b;
+  }
+
+  function onDeepClick(e) {
+    const btn = e.currentTarget;
+    chrome.storage.local.get("byokConsent").then(({ byokConsent }) => {
+      if (byokConsent) return runDeep(btn);
+      showConsent(btn);
+    });
+  }
+
+  function showConsent(btn) {
+    const card = document.getElementById("aepply-score-card");
+    if (!card || document.getElementById("aepply-consent")) return;
+    const box = document.createElement("div");
+    box.id = "aepply-consent";
+    box.style.cssText = "margin-top:10px;padding:10px;border:1px solid #f9ab00;border-radius:8px;background:#fff8e1;color:#3c4043;font-size:12px";
+    box.innerHTML = "<b>One-time heads up</b><br>This sends the job description and your résumé " +
+      "<b>(contact details removed)</b> to your AI provider. Free tiers may use it for training.<br>";
+    const ok = document.createElement("button");
+    ok.textContent = "Continue";
+    ok.style.cssText = "margin:8px 6px 0 0;padding:6px 12px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer";
+    const no = document.createElement("button");
+    no.textContent = "Cancel";
+    no.style.cssText = "margin-top:8px;padding:6px 12px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer";
+    ok.addEventListener("click", () => { chrome.storage.local.set({ byokConsent: true }); box.remove(); runDeep(btn); });
+    no.addEventListener("click", () => box.remove());
+    box.append(ok, no);
+    card.appendChild(box);
+  }
+
+  function runDeep(btn) {
+    btn.textContent = "✨ Reviewing…";
+    btn.disabled = true;
+    safeSend({ type: "AEPPLY_DEEP_REVIEW", jdText: getJdText() }, (res) => {
+      btn.textContent = "✨ Deep AI review";
+      btn.disabled = false;
+      renderDeep(res);
+    });
+  }
+
+  function renderDeep(res) {
+    const card = document.getElementById("aepply-score-card");
+    if (!card) return;
+    const old = document.getElementById("aepply-deep-out");
+    if (old) old.remove();
+    const div = document.createElement("div");
+    div.id = "aepply-deep-out";
+    div.style.cssText = "margin-top:10px;padding-top:10px;border-top:1px solid #eee";
+
+    if (!res || res.error) {
+      const code = res && res.error;
+      const msg = code === "no-byok" ? "Add your AI key in settings to use deep review."
+        : code === "no-resume" ? "Add your résumé in settings first."
+        : code || "Something went wrong.";
+      div.innerHTML = `<span style="color:#c5221f">${escapeHtml(msg)}</span>` +
+        (code === "no-byok" ? ` <a id="aepply-open-opts2" href="#" style="color:#2563eb;font-weight:600">Settings →</a>` : "");
+    } else {
+      div.innerHTML = `<b>✨ AI review</b><br>${mdLite(res.text)}`;
+    }
+    card.appendChild(div);
+    const l = document.getElementById("aepply-open-opts2");
+    if (l) l.addEventListener("click", (ev) => { ev.preventDefault(); safeSend({ type: "AEPPLY_OPEN_OPTIONS" }); });
+  }
+
   const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (m) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+  const mdLite = (s) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
 
   // ---- orchestration -------------------------------------------------------
   // æ button: ALWAYS shown (we only run on job portals). Its RING encodes

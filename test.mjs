@@ -1,6 +1,7 @@
 import { parseSelection, buildUrl } from "./resolver.js";
 import { classifyLiveness } from "./lib/liveness.js";
 import { scoreResume, extractSkills, fitVerdict } from "./lib/grader.js";
+import { stripPII } from "./lib/pii.js";
 import { readFileSync } from "node:fs";
 
 const map = JSON.parse(readFileSync("./companies.json", "utf8"));
@@ -91,6 +92,12 @@ check("verdict: 55 → moderate", fitVerdict(55).band, "moderate");
 check("verdict: 20 → weak", fitVerdict(20).band, "weak");
 check("verdict: null → unknown", fitVerdict(null).band, "unknown");
 check("verdict has a recommendation", typeof fitVerdict(80).recommendation === "string" && fitVerdict(80).recommendation.length > 0, true);
+
+// --- PII stripping (before any LLM call) ---
+const pii = stripPII("Jane Doe jane@mail.com +1 (415) 555-1234 github.com/jane https://x.com/j 12 Main Street. Python expert.");
+check("pii: email removed", pii.includes("jane@mail.com"), false);
+check("pii: phone removed", pii.includes("555-1234"), false);
+check("pii: skills preserved", pii.includes("Python expert"), true);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
