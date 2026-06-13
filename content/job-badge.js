@@ -95,6 +95,8 @@
         ".job-details-jobs-unified-top-card__company-name",
         ".jobs-unified-top-card__company-name a",
         ".jobs-unified-top-card__company-name",
+        ".job-details-jobs-unified-top-card__primary-description-container a",
+        "a[href*='/company/']", // robust fallback: the company link on the page
       ]),
     };
   }
@@ -117,7 +119,7 @@
         `A direct application on ${co}'s own site is stronger than Easy Apply. ` +
         `<a id="aepply-company-link" href="${res.url}" target="_blank" rel="noopener" ` +
         `style="color:#2563eb;font-weight:700;text-decoration:none;white-space:nowrap">Open ${co} careers →</a>`;
-      cardEl.appendChild(wrap);
+      cardEl.insertBefore(wrap, cardEl.firstChild); // top of the card, always visible
     });
   }
 
@@ -244,8 +246,6 @@
       const color = res.score >= 70 ? "#137333" : res.score >= 45 ? "#b06000" : "#c5221f";
       const matched = res.matched || [], missing = res.missing || [];
       c.innerHTML =
-        `<button id="aepply-card-x" title="close" style="position:absolute;top:8px;right:10px;` +
-        `border:0;background:none;font-size:16px;color:#9aa0a6;cursor:pointer">×</button>` +
         `<div style="font:800 26px/1 system-ui;color:${color}">${res.score}%</div>` +
         `<div style="font-weight:700;margin-top:2px">${escapeHtml(res.verdict.label)} ` +
         `<span style="color:#5f6368;font-weight:500">· ${matched.length}/${res.jdCount} skills</span></div>` +
@@ -265,8 +265,6 @@
       addCompanySiteLink(c);
     }
 
-    const x = document.getElementById("aepply-card-x");
-    if (x) x.addEventListener("click", () => c.remove());
     const link = document.getElementById("aepply-open-opts");
     if (link) link.addEventListener("click", (ev) => {
       ev.preventDefault();
@@ -295,11 +293,6 @@
     if (!c) {
       c = card();
       ensurePanel().appendChild(c);
-      const x = document.createElement("button");
-      x.textContent = "×";
-      x.style.cssText = "position:absolute;top:8px;right:10px;border:0;background:none;font-size:16px;color:#9aa0a6;cursor:pointer";
-      x.addEventListener("click", () => c.remove());
-      c.appendChild(x);
     }
     return c;
   }
@@ -353,7 +346,9 @@
       div.innerHTML = `<span style="color:#c5221f">${escapeHtml(msg)}</span>` +
         (code === "no-byok" ? ` <a id="aepply-open-opts2" href="#" style="color:#2563eb;font-weight:600">Settings →</a>` : "");
     } else {
-      div.innerHTML = `<b>✨ AI review</b><br>${mdLite(res.text)}`;
+      const icon = pickDomainIcon(getJobMeta().title || getJdText().slice(0, 300));
+      div.innerHTML = `<div style="font:800 16px/1.2 system-ui;margin-bottom:4px">${icon} AI review</div>` +
+        formatAi(res.text);
     }
     card.appendChild(div);
     if (res && !res.error) addCompanySiteLink(card); // apply-direct on success
@@ -364,6 +359,28 @@
   const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (m) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
   const mdLite = (s) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+
+  // One domain-appropriate icon based on the role (no emoji spam).
+  function pickDomainIcon(text) {
+    const s = " " + String(text).toLowerCase() + " ";
+    if (/\b(nurse|clinical|medical|health|pharma|patient|surgeon|physician|doctor|therapist|dental|biomed)\b/.test(s)) return "💉";
+    if (/\b(software|developer|programmer|full[- ]?stack|front[- ]?end|back[- ]?end|devops|data scien|data engineer|machine learning|\bml\b|\bai\b|\bit\b|cloud|cyber|web dev)\b/.test(s)) return "💻";
+    if (/\b(engineer|mechanical|electrical|robotic|hardware|mechatronic|aerospace|civil|manufacturing|chemical|automation|firmware)\b/.test(s)) return "⚙️";
+    if (/\b(finance|financial|marketing|sales|account|consultant|business|operations|strategy|product manager|human resources|\bhr\b|recruit|analyst)\b/.test(s)) return "💼";
+    if (/\b(design|designer|ux|ui|creative|brand)\b/.test(s)) return "🎨";
+    return "📋";
+  }
+
+  // Style the AI text: bold/bigger section labels (Verdict/Strengths/Gaps/Tweaks),
+  // keep body as readable text. No per-line emoji.
+  function formatAi(text) {
+    let html = escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+    const labels = ["Verdict", "Strengths", "Gaps", "Risks", "Tweaks", "Recommendation"];
+    const re = new RegExp("(^|<br>)\\s*(" + labels.join("|") + ")\\s*:", "g");
+    html = html.replace(re, (_m, br, label) =>
+      `${br}<div style="font:700 13.5px/1.3 system-ui;color:#111827;margin-top:9px">${label}</div>`);
+    return html;
+  }
 
   // ---- orchestration -------------------------------------------------------
   // æ button: ALWAYS shown (we only run on job portals). Its RING encodes
@@ -421,6 +438,14 @@
   function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
 
   startPolling();
+
+  // Click anywhere outside the æ window closes the open review card.
+  document.addEventListener("click", (e) => {
+    const panel = document.getElementById(PANEL_ID);
+    if (!panel || panel.contains(e.target)) return; // ignore clicks inside the æ window
+    const c = document.getElementById("aepply-score-card");
+    if (c) c.remove();
+  }, true);
 
   // Re-run on SPA navigation (URL changes without a full reload).
   setInterval(() => {
