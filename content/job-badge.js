@@ -75,12 +75,6 @@
   const isLinkedIn = () => /(^|\.)linkedin\.com$/i.test(location.hostname);
 
   // ---- UI ------------------------------------------------------------------
-  const PILL = {
-    active:    { bg: "#e6f4ea", fg: "#137333", label: "✓ Live posting" },
-    expired:   { bg: "#fce8e6", fg: "#c5221f", label: "⚠ Likely closed" },
-    uncertain: { bg: "#f1f3f4", fg: "#5f6368", label: "? Unverified" },
-  };
-
   function ensurePanel() {
     let panel = document.getElementById(PANEL_ID);
     if (panel) return panel;
@@ -95,29 +89,26 @@
     return panel;
   }
 
-  function pillEl(result, reason) {
-    const s = PILL[result] || PILL.uncertain;
-    const el = document.createElement("div");
-    el.style.cssText = [
-      `background:${s.bg}`, `color:${s.fg}`, "padding:8px 12px", "border-radius:999px",
-      "box-shadow:0 2px 8px rgba(0,0,0,.18)", "user-select:none", "white-space:nowrap",
-    ].join(";");
-    el.textContent = `æ  ${s.label}`;
-    el.title = `æpply: ${reason || ""}`;
-    return el;
-  }
-
-  // Compact "æ" icon button. Clicking it runs the review.
-  function scoreButton() {
+  // Compact "æ" icon button with a liveness-colored ring. Clicking it reviews fit.
+  const RING = { active: "#1e8e3e", uncertain: "#f9ab00", expired: "#d93025", neutral: "#cbd5e1" };
+  const RING_TITLE = {
+    active: "Live posting — click to review your fit",
+    uncertain: "Not validated — click to review your fit",
+    expired: "Likely closed — click to review your fit",
+    neutral: "Review my résumé against this job",
+  };
+  function scoreButton(ring = "neutral") {
     const btn = document.createElement("button");
     btn.id = "aepply-score-btn";
     btn.textContent = "æ";
-    btn.title = "Review my résumé against this job";
+    btn.title = RING_TITLE[ring] || RING_TITLE.neutral;
     btn.style.cssText = [
-      "background:#2563eb", "color:#fff", "border:0", "width:38px", "height:38px",
-      "border-radius:50%", "box-shadow:0 2px 8px rgba(0,0,0,.22)", "cursor:pointer",
-      "font:700 20px/1 system-ui,sans-serif", "display:flex", "align-items:center",
-      "justify-content:center", "padding:0",
+      "box-sizing:border-box", "width:44px", "height:44px", "border-radius:50%",
+      "background:#2563eb", "color:#fff", `border:4px solid ${RING[ring] || RING.neutral}`,
+      "box-shadow:0 2px 8px rgba(0,0,0,.22)", "cursor:pointer", "padding:0", "margin:0",
+      // dead-center the glyph
+      "display:flex", "align-items:center", "justify-content:center",
+      "font-family:system-ui,sans-serif", "font-weight:700", "font-size:19px", "line-height:1",
     ].join(";");
     btn.addEventListener("click", onScoreClick);
     return btn;
@@ -210,48 +201,20 @@
   const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (m) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
 
-  // ---- page rim (liveness, LinkedIn only) ---------------------------------
-  // Full-viewport colored frame: green = active, yellow = unverified/uncertain,
-  // red = closed. pointer-events:none so it never blocks the page.
-  const RIM_ID = "aepply-rim";
-  const RIM_COLOR = { active: "#1e8e3e", uncertain: "#f9ab00", expired: "#d93025" };
-  function setRim(result) {
-    let rim = document.getElementById(RIM_ID);
-    if (!rim) {
-      rim = document.createElement("div");
-      rim.id = RIM_ID;
-      rim.style.cssText = [
-        "position:fixed", "inset:0", "pointer-events:none", "z-index:2147483646",
-        "border:5px solid", "box-sizing:border-box", "transition:border-color .2s",
-      ].join(";");
-      document.documentElement.appendChild(rim);
-    }
-    rim.style.borderColor = RIM_COLOR[result] || RIM_COLOR.uncertain;
-  }
-  function clearRim() {
-    const r = document.getElementById(RIM_ID);
-    if (r) r.remove();
-  }
-
   // ---- orchestration -------------------------------------------------------
-  // æ button: ALWAYS shown (we only run on job portals). Liveness pill + rim:
-  // LinkedIn only (Easy Apply = validate; embedded = unverified).
+  // æ button: ALWAYS shown (we only run on job portals). Its RING encodes
+  // liveness (LinkedIn only): green = active, yellow = unverified/embedded,
+  // red = closed, grey = not validated (non-LinkedIn / still loading).
   function render({ linkedin, applyType, verdict }) {
     const panel = ensurePanel();
     const keepCard = document.getElementById("aepply-score-card");
     panel.innerHTML = "";
 
-    if (linkedin && applyType === "easy" && verdict) {
-      panel.appendChild(pillEl(verdict.result, verdict.reason));
-      setRim(verdict.result);
-    } else if (linkedin && applyType === "embedded") {
-      panel.appendChild(pillEl("uncertain", "Apply on company site — not validated"));
-      setRim("uncertain");
-    } else {
-      clearRim(); // non-LinkedIn, or LinkedIn still loading → no rim
-    }
+    let ring = "neutral";
+    if (linkedin && applyType === "easy" && verdict) ring = verdict.result;
+    else if (linkedin && applyType === "embedded") ring = "uncertain";
 
-    panel.appendChild(scoreButton()); // always findable
+    panel.appendChild(scoreButton(ring));
     if (keepCard) panel.appendChild(keepCard); // don't lose an open review
   }
 
@@ -301,7 +264,6 @@
       lastUrl = location.href;
       const p = document.getElementById(PANEL_ID);
       if (p) p.remove();
-      clearRim();
       startPolling();
     }
   }, 1000);

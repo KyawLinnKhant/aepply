@@ -69,6 +69,11 @@ check("extractSkills finds multiword + synonym",
   [...extractSkills("We use Machine Learning and k8s daily")].sort().join(","),
   "kubernetes,machine learning");
 
+check("no false positive on bare 'go' / 'r'",
+  [...extractSkills("I will go to the lab and r the results")].length, 0);
+check("golang is still detected",
+  extractSkills("Backend in Golang").has("golang"), true);
+
 let s = scoreResume(
   "Required: Python, Kubernetes, PyTorch, machine learning.",
   "I built models in Python and PyTorch with strong machine learning background."
