@@ -141,21 +141,20 @@
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     a.style.cssText = "color:#2563eb;font-weight:700;text-decoration:none";
-    a.textContent = `Apply directly on ${co} career site →`; // textContent = no HTML injection
+    a.textContent = `Find ${co} online →`; // honest: a finder, not a guessed direct URL
     wrap.appendChild(a);
     cardEl.insertBefore(wrap, cardEl.firstChild); // top of the card, always visible
   }
 
-  // For LinkedIn Easy Apply jobs, add a link to the company's own career site.
-  // The AI review supplies the URL directly (explicitUrl); the basic score
-  // falls back to a resolved search.
-  function addCompanySiteLink(cardEl, explicitUrl) {
+  // For LinkedIn Easy Apply jobs, add a reliable link to find the company
+  // (curated direct jump if known, else a search for the company name — never
+  // an AI-guessed URL, which hallucinates unrelated sites).
+  function addCompanySiteLink(cardEl) {
     if (!isLinkedIn()) return;
     if (detectApplyType(collectApplyControls()) !== "easy") return;
     const meta = getJobMeta();
     if (!meta.company) return;
-    if (explicitUrl) { injectCompanyLink(cardEl, explicitUrl, meta.company); return; }
-    safeSend({ type: "AEPPLY_FIND_JOB", title: meta.title, company: meta.company }, (res) => {
+    safeSend({ type: "AEPPLY_FIND_JOB", company: meta.company }, (res) => {
       if (res && res.url) injectCompanyLink(cardEl, res.url, meta.company);
     });
   }
@@ -380,7 +379,7 @@
     if (res && res.error === "locked") { renderUnlock(card); return; }
     const div = document.createElement("div");
     div.id = "aepply-deep-out";
-    div.style.cssText = "margin-top:10px;padding-top:10px;border-top:1px solid #eee";
+    div.style.cssText = ""; // spacing comes from the card's symmetric padding
 
     if (!res || res.error) {
       const code = res && res.error;
@@ -405,8 +404,7 @@
       const b = document.getElementById("aepply-score-btn");
       if (b) runDeep(b, true);
     });
-    // Apply-direct link — prefer the URL the AI returned, else resolve one.
-    if (res && !res.error) addCompanySiteLink(card, res.careerUrl);
+    if (res && !res.error) addCompanySiteLink(card);
     const l = document.getElementById("aepply-open-opts2");
     if (l) l.addEventListener("click", (ev) => { ev.preventDefault(); safeSend({ type: "AEPPLY_OPEN_OPTIONS" }); });
   }
@@ -496,9 +494,11 @@
       const heading = sec.name
         ? `<div style="font:700 11px system-ui;color:${t.head};text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px">${esc(sec.name)}</div>`
         : "";
-      html += `<div style="background:${t.bg};color:${t.fg};border-radius:12px;padding:10px 12px;margin-bottom:8px">${heading}${body}</div>`;
+      html += `<div style="background:${t.bg};color:${t.fg};border-radius:12px;padding:10px 12px">${heading}${body}</div>`;
     }
-    return html;
+    // Flex column with gap → even spacing between bubbles, no trailing margin
+    // (so the card's top and bottom padding stay symmetric).
+    return `<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${html}</div>`;
   }
 
   // ---- orchestration -------------------------------------------------------

@@ -1,6 +1,6 @@
 // background.js — MV3 service worker. Wires the context menu to the resolver,
 // and answers liveness checks from the content script.
-import { parseSelection, buildUrl } from "./resolver.js";
+import { parseSelection, buildUrl, normalizeCompany } from "./resolver.js";
 import { classifyLiveness } from "./lib/liveness.js";
 import { scoreResume } from "./lib/grader.js";
 import { stripPII } from "./lib/pii.js";
@@ -149,12 +149,16 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg.type === "AEPPLY_FIND_JOB") {
-    // Easy Apply has no company link — resolve one from title + company via the
-    // curated map (direct jump) or smart search fallback.
+    // Reliable company finder: curated direct jump if known, else a search for
+    // the company NAME (top result = the real company). Never an AI guess.
     (async () => {
       if (Object.keys(curatedMap).length === 0) await loadCuratedMap();
-      const title = msg.title || "", company = msg.company || "";
-      const url = buildUrl({ title, company }, curatedMap, `${title} at ${company}`);
+      const company = (msg.company || "").trim();
+      const key = normalizeCompany(company);
+      const entry = key && curatedMap[key];
+      const url = (entry && entry.searchUrl)
+        ? entry.searchUrl.replace("{q}", encodeURIComponent(company))
+        : "https://www.google.com/search?q=" + encodeURIComponent(company);
       sendResponse({ url });
     })();
     return true; // async
