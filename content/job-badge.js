@@ -390,10 +390,13 @@
         (code === "no-byok" ? ` <a id="aepply-open-opts2" href="#" style="color:#2563eb;font-weight:600">Settings →</a>` : "");
     } else {
       const icon = pickDomainIcon(getJobMeta().title || getJdText().slice(0, 300));
-      const cachedNote = res.cached ? ` <span style="font:500 11px system-ui;color:#9aa0a6">· cached</span>` : "";
+      const meta = [];
+      if (res.cached) meta.push("cached");
+      if (res.tokens != null) meta.push(`${res.tokens.toLocaleString()} tokens`);
+      const metaNote = meta.length ? ` <span style="font:500 11px system-ui;color:#9aa0a6">· ${meta.join(" · ")}</span>` : "";
       div.innerHTML =
         `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">` +
-        `<span style="font:800 16px/1.2 system-ui">${icon} æ review${cachedNote}</span>` +
+        `<span style="font:800 16px/1.2 system-ui">${icon} æ review${metaNote}</span>` +
         `<a id="aepply-refresh" href="#" title="Re-run (uses your AI key)" style="color:#2563eb;text-decoration:none;font-size:15px">↻</a></div>` +
         formatAi(res.text, res.score);
     }

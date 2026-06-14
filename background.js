@@ -172,7 +172,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     // BYOK AI review. Résumé + key live in LOCAL storage. We strip PII from the
     // résumé before it ever leaves the machine. Results are cached per job so we
     // don't re-charge the user's key for a job they already scored.
-    chrome.storage.local.get(["masterCv", "byok", "reviewCache", "aiCalls"]).then(async ({ masterCv, byok, reviewCache, aiCalls }) => {
+    chrome.storage.local.get(["masterCv", "byok", "reviewCache", "aiCalls", "totalTokens"]).then(async ({ masterCv, byok, reviewCache, aiCalls, totalTokens }) => {
       if (!masterCv || !masterCv.trim()) return sendResponse({ error: "no-resume" });
       if (!byok || !byok.baseUrl) return sendResponse({ error: "no-byok" });
       const apiKey = await resolveApiKey(byok);
@@ -191,7 +191,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const out = await deepReview({ baseUrl: byok.baseUrl, model: byok.model, apiKey }, msg.jdText || "", safeCv);
 
       if (out && !out.error) {
-        await chrome.storage.local.set({ aiCalls: (aiCalls || 0) + 1 }); // usage counter
+        await chrome.storage.local.set({
+          aiCalls: (aiCalls || 0) + 1,
+          totalTokens: (totalTokens || 0) + (out.tokens || 0),
+        });
         if (msg.jobKey) {
           cache[msg.jobKey] = { out, ts: Date.now() };
           const keys = Object.keys(cache);
