@@ -225,12 +225,26 @@
   function proceedScore(btn) {
     // Resilient guard: if we can't read a real JD, say so instead of scoring junk.
     if (!jdReadable()) { renderUnreadable(); return; }
-    // Ask the background (which holds the key) whether AI is configured — the
-    // key itself never enters this content script's context.
+    // æpply grades with the user's own AI (career-ops-style). No key → prompt.
     safeSend({ type: "AEPPLY_HAS_AI" }, (res) => {
       if (res && res.hasAI) aiReview(btn);
-      else basicScore(btn);
+      else renderNeedKey();
     });
+  }
+
+  function renderNeedKey() {
+    const c = ensureCard();
+    const old = document.getElementById("aepply-deep-out");
+    if (old) old.remove();
+    const div = document.createElement("div");
+    div.id = "aepply-deep-out";
+    div.innerHTML =
+      `<b>Add your AI key to get a score</b><br><span style="color:#5f6368">` +
+      `æpply grades with your own AI. Add a key and your résumé in settings (free providers work).</span><br>` +
+      `<a id="aepply-open-opts" href="#" style="color:#2563eb;font-weight:600">Open settings →</a>`;
+    c.appendChild(div);
+    const l = document.getElementById("aepply-open-opts");
+    if (l) l.addEventListener("click", (ev) => { ev.preventDefault(); safeSend({ type: "AEPPLY_OPEN_OPTIONS" }); });
   }
 
   function renderUnreadable() {
@@ -278,23 +292,7 @@
     });
   }
 
-  function basicScore(btn) {
-    btn.textContent = "…";
-    btn.disabled = true;
-    btn.style.opacity = "0.7";
-    const started = Date.now();
-    safeSend({ type: "AEPPLY_SCORE", jdText: getJdText(), ...recordMeta() }, (res) => {
-      const wait = Math.max(0, 900 - (Date.now() - started));
-      setTimeout(() => {
-        btn.textContent = "æ";
-        btn.disabled = false;
-        btn.style.opacity = "1";
-        renderScore(res);
-      }, wait);
-    });
-  }
-
-  // AI review as the default action when a key is configured (consent once).
+  // AI review (career-ops-style holistic grade). Consent shown once.
   function aiReview(btn) {
     chrome.storage.local.get("byokConsent").then(({ byokConsent }) => {
       if (byokConsent) runDeep(btn);
@@ -302,78 +300,8 @@
     });
   }
 
-  // A labelled list of skill chips.
-  function skillBlock(title, items, color) {
-    if (!items || !items.length) return "";
-    const chips = items.map((s) =>
-      `<span style="display:inline-block;background:${color}1a;color:${color};` +
-      `border-radius:6px;padding:1px 7px;margin:2px 3px 2px 0;font-size:12px">${escapeHtml(s)}</span>`
-    ).join("");
-    return `<div style="margin-top:10px"><div style="font-weight:700;color:${color}">${title}</div>` +
-           `<div style="margin-top:4px">${chips}</div></div>`;
-  }
-
-  function renderScore(res) {
-    const panel = ensurePanel();
-    const old = document.getElementById("aepply-score-card");
-    if (old) old.remove();
-
-    const c = card();
-
-    if (!res || res.error === "no-resume") {
-      c.innerHTML =
-        `<b>Add your résumé first</b><br><span style="color:#5f6368">` +
-        `Paste it in settings — stored only on your device.</span><br>` +
-        `<a id="aepply-open-opts" href="#" style="color:#2563eb;font-weight:600">Open settings →</a>`;
-    } else if (!res.verdict || res.score === null) {
-      const rec = res.verdict ? res.verdict.recommendation : "Open the full job description, then score again.";
-      c.innerHTML = `<b>Couldn't read the job</b><br><span style="color:#5f6368">${escapeHtml(rec)}</span>`;
-    } else {
-      const color = res.score >= 70 ? "#137333" : res.score >= 45 ? "#b06000" : "#c5221f";
-      const matched = res.matched || [], missing = res.missing || [];
-      c.innerHTML =
-        `<div style="font:800 26px/1 system-ui;color:${color}">${res.score}%</div>` +
-        `<div style="font-weight:700;margin-top:2px">${escapeHtml(res.verdict.label)} ` +
-        `<span style="color:#5f6368;font-weight:500">· ${matched.length}/${res.jdCount} skills</span></div>` +
-        skillBlock(`✓ You have (${matched.length})`, matched.slice(0, 18), "#137333") +
-        (missing.length
-          ? skillBlock(`✗ Gaps to address (${missing.length})`, missing.slice(0, 18), "#c5221f")
-          : `<div style="margin-top:10px;color:#137333;font-weight:600">🎯 You cover every skill in this job.</div>`) +
-        `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #eee;color:#3c4043">` +
-        `<b>💡 Recommendation</b><br>${escapeHtml(res.verdict.recommendation)}</div>`;
-    }
-
-    panel.appendChild(c);
-
-    // Real score → offer the optional AI deep review + apply-direct link.
-    if (res && res.verdict && res.score !== null) {
-      c.appendChild(deepReviewButton());
-      addCompanySiteLink(c);
-    }
-
-    const link = document.getElementById("aepply-open-opts");
-    if (link) link.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      safeSend({ type: "AEPPLY_OPEN_OPTIONS" });
-    });
-  }
-
   // ---- BYOK deep review ----------------------------------------------------
-  function deepReviewButton() {
-    const b = document.createElement("button");
-    b.id = "aepply-deep-btn";
-    b.textContent = "✨ Deep æ review";
-    b.style.cssText = [
-      "margin-top:12px", "width:100%", "background:#111827", "color:#fff", "border:0",
-      "padding:9px", "border-radius:8px", "cursor:pointer", "font:600 13px system-ui",
-    ].join(";");
-    b.addEventListener("click", onDeepClick);
-    return b;
-  }
-
-  function onDeepClick(e) { aiReview(e.currentTarget); }
-
-  // A card for AI output — reuses the basic score card if present, else makes one.
+  // A card for AI output.
   function ensureCard() {
     let c = document.getElementById("aepply-score-card");
     if (!c) {

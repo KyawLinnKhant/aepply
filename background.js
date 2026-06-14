@@ -2,7 +2,7 @@
 // and answers liveness checks from the content script.
 import { parseSelection, buildUrl } from "./resolver.js";
 import { classifyLiveness } from "./lib/liveness.js";
-import { scoreResume, fitVerdict } from "./lib/grader.js";
+import { scoreResume } from "./lib/grader.js";
 import { stripPII } from "./lib/pii.js";
 import { deepReview } from "./lib/llm.js";
 import { decryptSecret } from "./lib/crypto.js";
@@ -105,23 +105,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "AEPPLY_LIVENESS") {
     sendResponse(classifyLiveness(msg.payload || {}));
     return; // synchronous
-  }
-
-  if (msg.type === "AEPPLY_SCORE") {
-    // Read the user's résumé from LOCAL storage (never synced, never sent out)
-    // and score it against the JD entirely on-device.
-    chrome.storage.local.get("masterCv").then(({ masterCv }) => {
-      if (!masterCv || !masterCv.trim()) {
-        sendResponse({ error: "no-resume" });
-      } else {
-        const result = scoreResume(msg.jdText || "", masterCv);
-        sendResponse({ ...result, verdict: fitVerdict(result.score) });
-        if (result.score != null) {
-          recordHistory(msg.jobKey, { score: result.score, missing: result.missing, title: msg.title, company: msg.company });
-        }
-      }
-    });
-    return true; // async response
   }
 
   if (msg.type === "AEPPLY_OPEN_OPTIONS") {
