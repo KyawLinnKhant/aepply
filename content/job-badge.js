@@ -424,7 +424,7 @@
     } else {
       const icon = pickDomainIcon(getJobMeta().title || getJdText().slice(0, 300));
       div.innerHTML = `<div style="font:800 16px/1.2 system-ui;margin-bottom:4px">${icon} æ review</div>` +
-        formatAi(res.text);
+        formatAi(res.text, res.score);
     }
     card.appendChild(div);
     // Apply-direct link — prefer the URL the AI returned, else resolve one.
@@ -450,7 +450,8 @@
   }
 
   // Render the AI review as pastel "bubbles" — one card per section.
-  function formatAi(text) {
+  // `score` (when given) is the deterministic anchor used for the Verdict %.
+  function formatAi(text, score) {
     const labels = ["Verdict", "Strengths", "Gaps", "Risks", "Tweaks", "Recommendation"];
     const labelRe = new RegExp("^(" + labels.join("|") + ")\\s*:\\s*(.*)$", "i");
     const splitItems = (s) =>
@@ -487,13 +488,15 @@
 
       if (key === "verdict") {
         const joined = sec.lines.join(" ");
-        const pm = joined.match(/(\d{1,3})\s*%\s*[—:\-]?\s*([\s\S]*)$/);
-        if (pm) {
-          const pct = +pm[1];
+        // Strip any % the model emitted; prefer the deterministic anchor score.
+        const pm = joined.match(/(\d{1,3})\s*%\s*(?:fit)?\s*[—–\-:.]*\s*([\s\S]*)$/i);
+        const pct = (typeof score === "number") ? score : (pm ? +pm[1] : null);
+        const reasonText = pm ? pm[2] : joined;
+        if (pct !== null) {
           const c = pct >= 70 ? "#137333" : pct >= 45 ? "#b06000" : "#c5221f";
           body += `<div style="font:800 26px/1 system-ui;color:${c};margin-bottom:6px">${pct}%` +
             `<span style="font:600 14px/1 system-ui"> fit</span></div>`;
-          let reason = pm[2].trim()
+          let reason = reasonText.trim()
             .replace(/^fit\b/i, "")          // drop the model's own "fit"
             .replace(/^[\s.,;:—–\-]+/, "")   // and any leading punctuation
             .trim();

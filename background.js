@@ -169,7 +169,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (byok.enc && !apiKey) return sendResponse({ error: "locked" }); // needs passphrase
       if (!apiKey) return sendResponse({ error: "no-byok" });
       const safeCv = stripPII(masterCv);
-      const out = await deepReview({ baseUrl: byok.baseUrl, model: byok.model, apiKey }, msg.jdText || "", safeCv);
+      // Deterministic anchor: same résumé + JD → same %, every run.
+      const local = scoreResume(msg.jdText || "", masterCv);
+      const anchor = local.score == null ? undefined : local.score;
+      const out = await deepReview({ baseUrl: byok.baseUrl, model: byok.model, apiKey }, msg.jdText || "", safeCv, anchor);
+      if (out && !out.error && anchor != null) out.score = anchor;
       sendResponse(out);
     });
     return true; // async
