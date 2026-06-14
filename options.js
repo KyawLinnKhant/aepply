@@ -1,4 +1,19 @@
 import { encryptSecret } from "./lib/crypto.js";
+import * as pdfjsLib from "./vendor/pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL("vendor/pdf.worker.min.mjs");
+
+// Extract text from a PDF entirely in-browser (no upload, no server).
+async function extractPdfText(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  let text = "";
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    text += content.items.map((it) => it.str).join(" ") + "\n";
+  }
+  return text;
+}
 
 // ---- skill-gap aggregator: tally missing skills across all scored jobs ----
 function renderGaps() {
@@ -41,6 +56,25 @@ chrome.storage.local.get("masterCv").then(({ masterCv }) => {
 document.getElementById("saveResume").addEventListener("click", async () => {
   await chrome.storage.local.set({ masterCv: resume.value });
   flash(resumeStatus, "Saved ✓");
+});
+
+// PDF upload → extract text into the box (user reviews, then Saves).
+const fileStatus = document.getElementById("fileStatus");
+document.getElementById("resumeFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  fileStatus.textContent = "Reading PDF…";
+  try {
+    const text = (await extractPdfText(file)).trim();
+    if (text.length < 30) {
+      fileStatus.textContent = "Couldn't extract text — is it a scanned image? Please paste your résumé instead.";
+      return;
+    }
+    resume.value = text;
+    fileStatus.textContent = `Loaded “${file.name}”. Review the text below, then Save résumé.`;
+  } catch (err) {
+    fileStatus.textContent = "Couldn't read this PDF. Please paste your résumé instead.";
+  }
 });
 
 // ---- BYOK AI settings (stored LOCAL only — key never synced/sent to us) ----

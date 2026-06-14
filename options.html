@@ -28,6 +28,9 @@
   <h2>Your résumé</h2>
   <p>Paste your master résumé. We use it to score your fit against each job.</p>
   <div class="note">🔒 Stored only on this device. Never uploaded, never synced, never sent to us. Contact details are ignored when scoring.</div>
+  <label for="resumeFile">Upload a PDF résumé <span style="font-weight:400;color:#5f6368">(or paste below)</span></label>
+  <input id="resumeFile" type="file" accept=".pdf,application/pdf" />
+  <div id="fileStatus" style="font-size:13px;color:#5f6368;margin-top:4px;"></div>
   <label for="resume">Résumé text</label>
   <textarea id="resume" placeholder="Paste your résumé here…"></textarea>
   <div>

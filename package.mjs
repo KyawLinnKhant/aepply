@@ -13,6 +13,11 @@ const include = [
   "companies.json",
   "options.html",
   "options.js",
+  "terms.html",
+  "terms.js",
+  "content",
+  "lib",
+  "vendor",
   "icons"
 ];
 
