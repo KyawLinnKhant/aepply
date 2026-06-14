@@ -141,7 +141,7 @@
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     a.style.cssText = "color:#2563eb;font-weight:700;text-decoration:none";
-    a.textContent = `Find this job at ${co} →`; // searches company + title for the posting
+    a.textContent = `Open ${co} careers →`; // curated → direct; else DDG redirect to careers
     wrap.appendChild(a);
     cardEl.insertBefore(wrap, cardEl.firstChild); // top of the card, always visible
   }

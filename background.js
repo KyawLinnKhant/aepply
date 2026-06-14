@@ -158,10 +158,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const key = normalizeCompany(company);
       const entry = key && curatedMap[key];
       // Known company → its career portal searched for the title (direct).
-      // Unknown → Google "{company} {title}" so the top result is the posting.
+      // Unknown → DuckDuckGo "\" redirect jumps straight to the top result
+      // (the company's own careers page) instead of a results list.
       const url = (entry && entry.searchUrl)
         ? entry.searchUrl.replace("{q}", encodeURIComponent(title || company))
-        : "https://www.google.com/search?q=" + encodeURIComponent((company + " " + title).trim());
+        : "https://duckduckgo.com/?q=" + encodeURIComponent("\\" + company + " careers");
       sendResponse({ url });
     })();
     return true; // async
