@@ -51,4 +51,4 @@ We may update these Terms. Continued use after an update means you accept the
 revised Terms.
 
 ## 9. Contact
-Questions: <add your email here before publishing>.
+Questions: klkhant707@gmail.com.

@@ -31,4 +31,4 @@ When the extension opens a search results page or a company career site, you are
 
 ## Contact
 
-Questions about this policy: <add your email here before publishing>.
+Questions about this policy: klkhant707@gmail.com.

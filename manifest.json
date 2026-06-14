@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "æpply — Apply × Evaluate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Apply direct, not just Easy Apply: jump from a job posting to the company's own career portal, and evaluate your fit — all privately, on your machine.",
   "permissions": ["contextMenus", "storage"],
-  "host_permissions": [
+  "optional_host_permissions": [
     "https://*/*",
     "http://localhost/*",
     "http://127.0.0.1/*"

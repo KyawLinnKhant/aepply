@@ -153,7 +153,16 @@ document.getElementById("saveByok").addEventListener("click", async () => {
   currentByok = byok;
   await chrome.storage.session.remove("aiKey"); // clear any old unlocked copy
   passphrase.value = "";
-  flash(byokStatus, key && pass ? "Saved & encrypted 🔐" : "Saved ✓");
+
+  // Request access only to the chosen provider's origin (not all sites).
+  let granted = true;
+  try {
+    const origin = new URL(url).origin + "/*";
+    granted = await chrome.permissions.request({ origins: [origin] });
+  } catch (e) { /* ignore unparsable URL */ }
+
+  if (!granted) flash(byokStatus, "Saved — but AI access wasn't allowed; reviews fail until you allow it.", false);
+  else flash(byokStatus, key && pass ? "Saved & encrypted 🔐" : "Saved ✓");
 });
 
 // ---- companies (synced, not sensitive) ----
