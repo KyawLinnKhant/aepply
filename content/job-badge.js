@@ -476,8 +476,8 @@
           body += `<div style="font:800 26px/1 system-ui;color:${c};margin-bottom:6px">${pct}%` +
             `<span style="font:600 14px/1 system-ui"> fit</span></div>`;
           let reason = reasonText.trim()
-            .replace(/^fit\b/i, "")          // drop the model's own "fit"
-            .replace(/^[\s.,;:—–\-]+/, "")   // and any leading punctuation
+            .replace(/^\**\s*fit\**/i, "")      // drop "fit" / "**fit**"
+            .replace(/^[\s.,;:*—–\-]+/, "")     // leading punctuation incl. stray asterisks
             .trim();
           if (reason) {
             const first = reason.match(/^.*?[.!?](\s|$)/); // keep it concise
