@@ -493,11 +493,15 @@
           const c = pct >= 70 ? "#137333" : pct >= 45 ? "#b06000" : "#c5221f";
           body += `<div style="font:800 26px/1 system-ui;color:${c};margin-bottom:6px">${pct}%` +
             `<span style="font:600 14px/1 system-ui"> fit</span></div>`;
-          let reason = pm[2].trim().replace(/^fit\b\s*[—–\-:]*\s*/i, ""); // drop the model's own "fit"
+          let reason = pm[2].trim()
+            .replace(/^fit\b/i, "")          // drop the model's own "fit"
+            .replace(/^[\s.,;:—–\-]+/, "")   // and any leading punctuation
+            .trim();
           if (reason) {
             const first = reason.match(/^.*?[.!?](\s|$)/); // keep it concise
             if (first && first[0].trim().length >= 25) reason = first[0].trim();
             else if (reason.length > 160) reason = reason.slice(0, 157).replace(/\s+\S*$/, "") + "…";
+            reason = reason.charAt(0).toUpperCase() + reason.slice(1);
             body += `<div>${esc(reason)}</div>`;
           }
         } else body += `<div>${esc(joined)}</div>`;
