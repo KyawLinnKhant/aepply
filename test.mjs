@@ -89,6 +89,17 @@ check("score: python is matched", s.matched.includes("python"), true);
 check("score: empty JD → null score",
   scoreResume("", "python developer").score, null);
 
+// multi-domain vocabulary (not just tech)
+const nurse = scoreResume(
+  "Seeking RN with patient care, IV therapy, and EHR experience.",
+  "Registered nurse skilled in patient care and IV therapy."
+);
+check("multi-domain: ≥3 nursing skills in JD", nurse.jdCount >= 3, true);
+check("multi-domain: EHR flagged as a gap", nurse.missing.includes("electronic health records"), true);
+const finance = scoreResume("Financial modeling, GAAP, and QuickBooks required.", "Experienced in financial modeling and GAAP reporting.");
+check("multi-domain: finance skills matched", finance.matched.includes("financial modeling") && finance.matched.includes("gaap"), true);
+check("multi-domain: QuickBooks flagged as a gap", finance.missing.includes("quickbooks"), true);
+
 // --- fit verdict ---
 check("verdict: 80 → strong", fitVerdict(80).band, "strong");
 check("verdict: 55 → moderate", fitVerdict(55).band, "moderate");
