@@ -161,20 +161,35 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg.type === "AEPPLY_DEEP_REVIEW") {
-    // Optional BYOK AI review. Résumé + key live in LOCAL storage. We strip PII
-    // from the résumé before it ever leaves the machine.
-    chrome.storage.local.get(["masterCv", "byok"]).then(async ({ masterCv, byok }) => {
+    // BYOK AI review. Résumé + key live in LOCAL storage. We strip PII from the
+    // résumé before it ever leaves the machine. Results are cached per job so we
+    // don't re-charge the user's key for a job they already scored.
+    chrome.storage.local.get(["masterCv", "byok", "reviewCache", "aiCalls"]).then(async ({ masterCv, byok, reviewCache, aiCalls }) => {
       if (!masterCv || !masterCv.trim()) return sendResponse({ error: "no-resume" });
       if (!byok || !byok.baseUrl) return sendResponse({ error: "no-byok" });
       const apiKey = await resolveApiKey(byok);
       if (byok.enc && !apiKey) return sendResponse({ error: "locked" }); // needs passphrase
       if (!apiKey) return sendResponse({ error: "no-byok" });
+
+      const cache = reviewCache || {};
+      if (!msg.force && msg.jobKey && cache[msg.jobKey]) {
+        return sendResponse({ ...cache[msg.jobKey].out, cached: true });
+      }
+
       const safeCv = stripPII(masterCv);
       // Holistic grade comes from the AI (career-ops-style). The keyword grader
-      // still runs only to feed the skill-gap aggregator (its missing list).
+      // runs only to feed the skill-gap aggregator (its normalized missing list).
       const local = scoreResume(msg.jdText || "", masterCv);
       const out = await deepReview({ baseUrl: byok.baseUrl, model: byok.model, apiKey }, msg.jdText || "", safeCv);
+
       if (out && !out.error) {
+        await chrome.storage.local.set({ aiCalls: (aiCalls || 0) + 1 }); // usage counter
+        if (msg.jobKey) {
+          cache[msg.jobKey] = { out, ts: Date.now() };
+          const keys = Object.keys(cache);
+          if (keys.length > 100) { keys.sort((a, b) => cache[a].ts - cache[b].ts); for (const k of keys.slice(0, keys.length - 100)) delete cache[k]; }
+          await chrome.storage.local.set({ reviewCache: cache });
+        }
         recordHistory(msg.jobKey, { score: out.score, missing: local.missing, title: msg.title, company: msg.company });
       }
       sendResponse(out);

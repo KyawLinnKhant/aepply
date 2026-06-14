@@ -331,12 +331,12 @@
     c.appendChild(box);
   }
 
-  function runDeep(btn) {
-    const orig = btn.textContent;          // "æ" (bubble) or "✨ Deep AI review"
-    btn.textContent = orig === "æ" ? "…" : "✨ Reviewing…";
+  function runDeep(btn, force) {
+    const orig = btn.textContent;          // "æ" (bubble)
+    btn.textContent = "…";
     btn.disabled = true;
     btn.style.opacity = "0.7";
-    safeSend({ type: "AEPPLY_DEEP_REVIEW", jdText: getJdText(), ...recordMeta() }, (res) => {
+    safeSend({ type: "AEPPLY_DEEP_REVIEW", jdText: getJdText(), force: !!force, ...recordMeta() }, (res) => {
       btn.textContent = orig;
       btn.disabled = false;
       btn.style.opacity = "1";
@@ -391,10 +391,20 @@
         (code === "no-byok" ? ` <a id="aepply-open-opts2" href="#" style="color:#2563eb;font-weight:600">Settings →</a>` : "");
     } else {
       const icon = pickDomainIcon(getJobMeta().title || getJdText().slice(0, 300));
-      div.innerHTML = `<div style="font:800 16px/1.2 system-ui;margin-bottom:4px">${icon} æ review</div>` +
+      const cachedNote = res.cached ? ` <span style="font:500 11px system-ui;color:#9aa0a6">· cached</span>` : "";
+      div.innerHTML =
+        `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">` +
+        `<span style="font:800 16px/1.2 system-ui">${icon} æ review${cachedNote}</span>` +
+        `<a id="aepply-refresh" href="#" title="Re-run (uses your AI key)" style="color:#2563eb;text-decoration:none;font-size:15px">↻</a></div>` +
         formatAi(res.text, res.score);
     }
     card.appendChild(div);
+    const refresh = document.getElementById("aepply-refresh");
+    if (refresh) refresh.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      const b = document.getElementById("aepply-score-btn");
+      if (b) runDeep(b, true);
+    });
     // Apply-direct link — prefer the URL the AI returned, else resolve one.
     if (res && !res.error) addCompanySiteLink(card, res.careerUrl);
     const l = document.getElementById("aepply-open-opts2");

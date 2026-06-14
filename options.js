@@ -54,7 +54,8 @@ chrome.storage.local.get("masterCv").then(({ masterCv }) => {
 });
 
 document.getElementById("saveResume").addEventListener("click", async () => {
-  await chrome.storage.local.set({ masterCv: resume.value });
+  // Résumé changed → invalidate cached reviews so they re-grade.
+  await chrome.storage.local.set({ masterCv: resume.value, reviewCache: {} });
   flash(resumeStatus, "Saved ✓");
 });
 
