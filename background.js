@@ -187,12 +187,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (byok.enc && !apiKey) return sendResponse({ error: "locked" }); // needs passphrase
       if (!apiKey) return sendResponse({ error: "no-byok" });
       const safeCv = stripPII(masterCv);
-      // Deterministic anchor: same résumé + JD → same %, every run.
+      // Holistic grade comes from the AI (career-ops-style). The keyword grader
+      // still runs only to feed the skill-gap aggregator (its missing list).
       const local = scoreResume(msg.jdText || "", masterCv);
-      const anchor = local.score == null ? undefined : local.score;
-      const out = await deepReview({ baseUrl: byok.baseUrl, model: byok.model, apiKey }, msg.jdText || "", safeCv, anchor);
-      if (out && !out.error && anchor != null) out.score = anchor;
-      if (anchor != null) recordHistory(msg.jobKey, { score: anchor, missing: local.missing, title: msg.title, company: msg.company });
+      const out = await deepReview({ baseUrl: byok.baseUrl, model: byok.model, apiKey }, msg.jdText || "", safeCv);
+      if (out && !out.error) {
+        recordHistory(msg.jobKey, { score: out.score, missing: local.missing, title: msg.title, company: msg.company });
+      }
       sendResponse(out);
     });
     return true; // async
