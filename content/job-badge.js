@@ -63,14 +63,21 @@
       "#content", ".job__description",
       // Ashby / Lever / Glassdoor (class fragments)
       "[class*='_descriptionText']", ".posting-page", "[class*='JobDetails_jobDescription']",
-      // generic
-      "article",
+      // generic role/markup hints (resilient to class renames)
+      "[class*='job-description']", "[class*='jobDescription']", "[id*='job-description']",
+      "[class*='description__text']", "[class*='vacancy']", "[class*='posting']",
+      "article", "main", "[role='main']",
     ];
     for (const s of sels) {
       const el = document.querySelector(s);
-      if (el && el.innerText && el.innerText.length > 200) return el.innerText;
+      if (el && el.innerText && el.innerText.trim().length > 200) return el.innerText;
     }
     return (document.body && document.body.innerText) || "";
+  }
+
+  // Is there enough job text on the page to score meaningfully?
+  function jdReadable() {
+    return getJdText().trim().length >= 200;
   }
 
   const isLinkedIn = () => /(^|\.)linkedin\.com$/i.test(location.hostname);
@@ -197,12 +204,26 @@
   }
 
   function proceedScore(btn) {
+    // Resilient guard: if we can't read a real JD, say so instead of scoring junk.
+    if (!jdReadable()) { renderUnreadable(); return; }
     // Ask the background (which holds the key) whether AI is configured — the
     // key itself never enters this content script's context.
     safeSend({ type: "AEPPLY_HAS_AI" }, (res) => {
       if (res && res.hasAI) aiReview(btn);
       else basicScore(btn);
     });
+  }
+
+  function renderUnreadable() {
+    const c = ensureCard();
+    const old = document.getElementById("aepply-deep-out");
+    if (old) old.remove();
+    const div = document.createElement("div");
+    div.id = "aepply-deep-out";
+    div.innerHTML =
+      `<b>Couldn't read this job</b><br><span style="color:#5f6368">` +
+      `Open the full job posting (a single job, not a results list) and let it finish loading, then tap æ again.</span>`;
+    c.appendChild(div);
   }
 
   // Terms notice — shown automatically once per page load until accepted.
