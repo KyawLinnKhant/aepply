@@ -491,12 +491,19 @@
         if (pm) {
           const pct = +pm[1];
           const c = pct >= 70 ? "#137333" : pct >= 45 ? "#b06000" : "#c5221f";
-          body += `<div style="font:800 26px/1 system-ui;color:${c};margin-bottom:4px">${pct}%</div>`;
-          if (pm[2].trim()) body += `<div>${esc(pm[2].trim())}</div>`;
+          body += `<div style="font:800 26px/1 system-ui;color:${c};margin-bottom:6px">${pct}%` +
+            `<span style="font:600 14px/1 system-ui"> fit</span></div>`;
+          let reason = pm[2].trim();
+          if (reason) {
+            const first = reason.match(/^.*?[.!?](\s|$)/); // keep it concise
+            if (first && first[0].trim().length >= 25) reason = first[0].trim();
+            else if (reason.length > 160) reason = reason.slice(0, 157).replace(/\s+\S*$/, "") + "…";
+            body += `<div>${esc(reason)}</div>`;
+          }
         } else body += `<div>${esc(joined)}</div>`;
       } else if (bulletKind.test(key)) {
         body += sec.lines.flatMap(splitItems)
-          .map((i) => `<div style="margin:3px 0 3px 2px">• ${esc(i)}</div>`).join("");
+          .map((i) => `<div style="display:flex;gap:6px;margin:3px 0"><span style="flex:none">•</span><span>${esc(i)}</span></div>`).join("");
       } else {
         body += sec.lines.map((l) => `<div style="margin-bottom:3px">${esc(l)}</div>`).join("");
       }
