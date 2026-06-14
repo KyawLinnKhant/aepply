@@ -50,7 +50,7 @@
     return "none";
   }
 
-  function getJdText() {
+  function getJd() {
     const sels = [
       // LinkedIn
       ".jobs-description__content", "#job-details", ".jobs-box__html-content",
@@ -70,14 +70,19 @@
     ];
     for (const s of sels) {
       const el = document.querySelector(s);
-      if (el && el.innerText && el.innerText.trim().length > 200) return el.innerText;
+      if (el && el.innerText && el.innerText.trim().length > 200) return { text: el.innerText, found: true };
     }
-    return (document.body && document.body.innerText) || "";
+    // Fell back to the whole page — not a real JD container.
+    return { text: (document.body && document.body.innerText) || "", found: false };
   }
 
-  // Is there enough job text on the page to score meaningfully?
+  function getJdText() { return getJd().text; }
+
+  // Readable only when we actually matched a JD container (body fallback alone
+  // doesn't count — that's how listing/search pages get rejected).
   function jdReadable() {
-    return getJdText().trim().length >= 200;
+    const j = getJd();
+    return j.found && j.text.trim().length >= 200;
   }
 
   const hashStr = (s) => {

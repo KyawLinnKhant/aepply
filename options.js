@@ -178,3 +178,20 @@ document.getElementById("saveCompanies").addEventListener("click", async () => {
   await chrome.storage.sync.set({ userCompanies: normalized });
   flash(companiesStatus, "Saved ✓");
 });
+
+// ---- data & privacy ----
+document.getElementById("clearData").addEventListener("click", async () => {
+  if (!confirm("Delete your résumé, AI key, history, and all settings from this device? This cannot be undone.")) return;
+  await chrome.storage.local.clear();
+  await chrome.storage.sync.clear();
+  try { await chrome.storage.session.clear(); } catch (e) { /* session may be empty */ }
+  resume.value = ""; apiKey.value = ""; baseUrl.value = ""; model.value = ""; passphrase.value = ""; json.value = "{}";
+  currentByok = {};
+  renderGaps();
+  flash(document.getElementById("clearStatus"), "All data cleared ✓");
+});
+
+document.getElementById("openTerms").addEventListener("click", (e) => {
+  e.preventDefault();
+  window.open(chrome.runtime.getURL("terms.html"));
+});
