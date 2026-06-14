@@ -154,11 +154,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     (async () => {
       if (Object.keys(curatedMap).length === 0) await loadCuratedMap();
       const company = (msg.company || "").trim();
+      const title = (msg.title || "").trim();
       const key = normalizeCompany(company);
       const entry = key && curatedMap[key];
+      // Known company → its career portal searched for the title (direct).
+      // Unknown → Google "{company} {title}" so the top result is the posting.
       const url = (entry && entry.searchUrl)
-        ? entry.searchUrl.replace("{q}", encodeURIComponent(company))
-        : "https://www.google.com/search?q=" + encodeURIComponent(company);
+        ? entry.searchUrl.replace("{q}", encodeURIComponent(title || company))
+        : "https://www.google.com/search?q=" + encodeURIComponent((company + " " + title).trim());
       sendResponse({ url });
     })();
     return true; // async

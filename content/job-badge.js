@@ -141,7 +141,7 @@
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     a.style.cssText = "color:#2563eb;font-weight:700;text-decoration:none";
-    a.textContent = `Find ${co} online →`; // honest: a finder, not a guessed direct URL
+    a.textContent = `Find this job at ${co} →`; // searches company + title for the posting
     wrap.appendChild(a);
     cardEl.insertBefore(wrap, cardEl.firstChild); // top of the card, always visible
   }
@@ -154,7 +154,7 @@
     if (detectApplyType(collectApplyControls()) !== "easy") return;
     const meta = getJobMeta();
     if (!meta.company) return;
-    safeSend({ type: "AEPPLY_FIND_JOB", company: meta.company }, (res) => {
+    safeSend({ type: "AEPPLY_FIND_JOB", company: meta.company, title: meta.title }, (res) => {
       if (res && res.url) injectCompanyLink(cardEl, res.url, meta.company);
     });
   }
