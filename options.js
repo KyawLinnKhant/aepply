@@ -1,5 +1,29 @@
 import { encryptSecret } from "./lib/crypto.js";
 
+// ---- skill-gap aggregator: tally missing skills across all scored jobs ----
+function renderGaps() {
+  const box = document.getElementById("gaps");
+  chrome.storage.local.get("history").then(({ history }) => {
+    const jobs = Object.values(history || {});
+    if (!jobs.length) {
+      box.innerHTML = `<span style="color:#5f6368">Score a few jobs and your most common skill gaps will show up here.</span>`;
+      return;
+    }
+    const tally = {};
+    for (const j of jobs) for (const s of j.missing || []) tally[s] = (tally[s] || 0) + 1;
+    const top = Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 15);
+    const n = jobs.length;
+    box.innerHTML =
+      `<div style="color:#5f6368;font-size:13px;margin-bottom:8px">Based on ${n} scored job${n > 1 ? "s" : ""}.</div>` +
+      top.map(([skill, count]) => {
+        const pct = Math.round((100 * count) / n);
+        return `<span style="display:inline-block;background:#fde8ef;color:#7a2447;border-radius:8px;padding:3px 9px;margin:3px 4px 3px 0;font-size:13px">${escapeHtml(skill)} <b>${pct}%</b></span>`;
+      }).join("");
+  });
+}
+const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+renderGaps();
+
 function flash(el, msg, ok = true) {
   el.textContent = msg;
   el.style.color = ok ? "#137333" : "#c5221f";

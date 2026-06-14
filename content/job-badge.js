@@ -80,6 +80,20 @@
     return getJdText().trim().length >= 200;
   }
 
+  const hashStr = (s) => {
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+  };
+
+  // Stable per-job key (so re-scoring updates one history entry, not many).
+  function recordMeta() {
+    const meta = getJobMeta();
+    let key = ((meta.company || "") + "|" + (meta.title || "")).toLowerCase().replace(/[^a-z0-9|]/g, "");
+    if (key.replace(/\|/g, "").length < 3) key = "jd" + hashStr(getJdText().slice(0, 2000));
+    return { jobKey: key, title: meta.title, company: meta.company };
+  }
+
   const isLinkedIn = () => /(^|\.)linkedin\.com$/i.test(location.hostname);
 
   // Pull job title + company off a LinkedIn job page (for the apply-direct link).
@@ -264,7 +278,7 @@
     btn.disabled = true;
     btn.style.opacity = "0.7";
     const started = Date.now();
-    safeSend({ type: "AEPPLY_SCORE", jdText: getJdText() }, (res) => {
+    safeSend({ type: "AEPPLY_SCORE", jdText: getJdText(), ...recordMeta() }, (res) => {
       const wait = Math.max(0, 900 - (Date.now() - started));
       setTimeout(() => {
         btn.textContent = "æ";
@@ -389,7 +403,7 @@
     btn.textContent = orig === "æ" ? "…" : "✨ Reviewing…";
     btn.disabled = true;
     btn.style.opacity = "0.7";
-    safeSend({ type: "AEPPLY_DEEP_REVIEW", jdText: getJdText() }, (res) => {
+    safeSend({ type: "AEPPLY_DEEP_REVIEW", jdText: getJdText(), ...recordMeta() }, (res) => {
       btn.textContent = orig;
       btn.disabled = false;
       btn.style.opacity = "1";

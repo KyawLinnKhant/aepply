@@ -82,6 +82,21 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   chrome.tabs.create({ url, index: tab ? tab.index + 1 : undefined });
 });
 
+// Record a scored job into local history, keyed so re-scoring updates in place.
+// Powers the skill-gap aggregator. Capped to the most recent 200 jobs.
+async function recordHistory(key, entry) {
+  if (!key) return;
+  const { history } = await chrome.storage.local.get("history");
+  const h = history || {};
+  h[key] = { ...entry, ts: Date.now() };
+  const keys = Object.keys(h);
+  if (keys.length > 200) {
+    keys.sort((a, b) => h[a].ts - h[b].ts);
+    for (const k of keys.slice(0, keys.length - 200)) delete h[k];
+  }
+  await chrome.storage.local.set({ history: h });
+}
+
 // Content script asks "is this posting live?" — we run the ported career-ops
 // classifier and reply. Pure logic, instant, no network, no LLM.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -101,6 +116,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       } else {
         const result = scoreResume(msg.jdText || "", masterCv);
         sendResponse({ ...result, verdict: fitVerdict(result.score) });
+        if (result.score != null) {
+          recordHistory(msg.jobKey, { score: result.score, missing: result.missing, title: msg.title, company: msg.company });
+        }
       }
     });
     return true; // async response
@@ -174,6 +192,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const anchor = local.score == null ? undefined : local.score;
       const out = await deepReview({ baseUrl: byok.baseUrl, model: byok.model, apiKey }, msg.jdText || "", safeCv, anchor);
       if (out && !out.error && anchor != null) out.score = anchor;
+      if (anchor != null) recordHistory(msg.jobKey, { score: anchor, missing: local.missing, title: msg.title, company: msg.company });
       sendResponse(out);
     });
     return true; // async
