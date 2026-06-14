@@ -554,7 +554,20 @@
   }
   function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
 
-  startPolling();
+  function removePanel() {
+    const p = document.getElementById(PANEL_ID);
+    if (p) p.remove();
+  }
+
+  // Respect the global on/off toggle from the popup.
+  chrome.storage.local.get("enabled").then(({ enabled }) => {
+    if (enabled !== false) startPolling(); // default on
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !changes.enabled) return;
+    if (changes.enabled.newValue === false) { stopPolling(); removePanel(); }
+    else startPolling();
+  });
 
   // Click anywhere outside the æ window closes the open review card.
   document.addEventListener("click", (e) => {
@@ -568,9 +581,9 @@
   setInterval(() => {
     if (location.href !== lastUrl) {
       lastUrl = location.href;
-      const p = document.getElementById(PANEL_ID);
-      if (p) p.remove();
-      startPolling();
+      removePanel();
+      if (pollTimer === null) chrome.storage.local.get("enabled").then(({ enabled }) => { if (enabled !== false) startPolling(); });
+      else startPolling();
     }
   }, 1000);
 })();
